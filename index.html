@@ -14267,16 +14267,16 @@ window.FTAudioBG = FTAudioBG;
         const rows = await (await fetch("imports/" + nome, { cache: "no-store" })).json();
         let ok = 0;
         for (let i = 0; i < rows.length; i += 25) {
-          const lote = rows.slice(i, i + 25);
+          const lote = rows.slice(i, i + 25).map(r => ({ ...r, created_by: tok.user.id })); // a regra do banco exige created_by = quem envia
           await FT.rest("ft_question_bank?on_conflict=hash", { method: "POST", body: lote, prefer: "resolution=ignore-duplicates,return=minimal" });
           ok += lote.length;
         }
         localStorage.setItem(chave, new Date().toISOString());
         if (window.UI) UI.toast(`📥 ${ok} questões do pacote ${nome} enviadas ao Banco.`);
       }
-    } catch (e) { console.warn("[importador]", e); }
+    } catch (e) { console.warn("[importador]", e); if (window.UI) UI.toast("Importação de questões falhou: " + (e.message || e) + ". Tento de novo em 2 min.", "danger"); }
   }
-  setTimeout(rodar, 9000);
+  setTimeout(rodar, 6000);
   setInterval(rodar, 120000);
 })();
 </script>
