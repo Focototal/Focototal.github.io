@@ -13556,5 +13556,122 @@ const FT23 = (() => {
 window.FT23 = FT23;
 </script>
 
+<script id="ft-v24-js">
+/* ===== FOCO TOTAL v24 — XP por aprendizagem, diagnóstico inicial, revisões unificadas, lembretes do calendário ===== */
+const FT24 = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const toast = (m, t) => { if (window.UI) UI.toast(m, t); };
+  const loadJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } };
+  const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const DIA = 86400000, nota = x => typeof x.nota === "number" ? x.nota : (x.ok ? 1 : 0);
+  const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+  /* 1) XP que premia aprendizagem (não tempo de tela) */
+  function xpInfo() {
+    const hist = loadJ("mg_v10_hist", []), it = []; hist.forEach(h => { if (Array.isArray(h.itens)) h.itens.forEach(x => it.push({ ...x, at: h.at })); });
+    const acertos = Math.round(it.reduce((a, x) => a + nota(x), 0));
+    const revs = (window.MG && MG.errors ? MG.errors() : []).reduce((a, e) => a + ((e.srs && e.srs.hits) || 0), 0);
+    const dominadas = (window.MG && MG.errors ? MG.errors() : []).filter(e => e.srs && e.srs.done).length;
+    const des = loadJ("ft20_desafios", { medalhas: 0 }).medalhas || 0;
+    // bônus de evolução: cada semana com acerto maior que a anterior (mín. 20 questões) vale 100 XP
+    let evol = 0, ant = null;
+    for (let w = 11; w >= 0; w--) { const a = Date.now() - (w + 1) * 7 * DIA, b = a + 7 * DIA, l = it.filter(x => x.at >= a && x.at < b); if (l.length >= 20) { const p = l.reduce((s, x) => s + nota(x), 0) / l.length; if (ant !== null && p > ant) evol++; ant = p; } }
+    // constância: dias com estudo (descansar não tira nada)
+    const dias = Object.values(App.dayTotals()).filter(ms => ms >= 15 * 60000).length;
+    const partes = [["✅ Acertos", acertos * 10], ["🔁 Revisões acertadas", revs * 15], ["🏆 Questões dominadas", dominadas * 30], ["📈 Semanas de evolução", evol * 100], ["🎯 Desafios", des * 20], ["📅 Dias de constância", dias * 5]];
+    const xp = partes.reduce((a, p) => a + p[1], 0);
+    return { xp, partes, acertos, dias };
+  }
+  function nivelHtml() {
+    const { xp, partes, acertos } = xpInfo(), st = App.streakInfo();
+    const lv = Math.floor(Math.sqrt(xp / 120)) + 1, base = Math.pow(lv - 1, 2) * 120, prox = Math.pow(lv, 2) * 120;
+    return `<div class="ft22-h"><b>⭐ Seu nível</b><small style="cursor:pointer" onclick="FT24.explicarXP()">como ganho XP? ⓘ</small></div>
+      <div class="lv"><div class="badge-lv"><div><small>NÍVEL</small><b>${lv}</b></div></div>
+        <div class="xp"><b style="font-size:.9rem">${xp.toLocaleString("pt-BR")} XP</b><div class="ft18-bar"><i style="width:${Math.round((xp - base) / (prox - base) * 100)}%;background:linear-gradient(90deg,#7c3aed,#c084fc)"></i></div><span class="ft22-sub">faltam ${(prox - xp).toLocaleString("pt-BR")} XP para o nível ${lv + 1}</span></div></div>
+      <div class="mini"><div><b>🔥 ${st.cur}</b><small>dias seguidos</small></div><div><b>✅ ${acertos}</b><small>acertos</small></div><div><b>📈 ${partes[3][1] / 100}</b><small>semanas evoluindo</small></div></div>`;
+  }
+  function explicarXP() {
+    const { partes, xp } = xpInfo();
+    UI.openModal(`<h3 style="margin-bottom:8px;">⭐ Como o XP funciona</h3><p class="muted-sm" style="margin-bottom:10px;">O nível mostra <b>evolução</b>, não só tempo de tela. Descansar nunca tira XP.</p>
+      ${[["✅ Cada acerto", "10"], ["🔁 Cada acerto na revisão de um erro", "15"], ["🏆 Cada questão dominada (3 acertos seguidos)", "30"], ["📈 Semana com acerto maior que a anterior (20+ questões)", "100"], ["🎯 Cada desafio semanal concluído", "20"], ["📅 Cada dia com 15+ min de estudo", "5"]].map(([a, b]) => `<div class="list-item" style="justify-content:space-between"><span>${a}</span><b>+${b}</b></div>`).join("")}
+      <h4 style="margin:12px 0 6px;">Seu XP: ${xp.toLocaleString("pt-BR")}</h4>${partes.map(([a, b]) => `<div class="muted-sm">${a}: <b>${b.toLocaleString("pt-BR")}</b></div>`).join("")}
+      <div class="modal-actions"><button class="btn btn-primary" onclick="UI.closeModal()">Entendi</button></div>`);
+  }
+  function trocarNivel() { const w = document.querySelector("#ft22Dash .c-level"); if (w) w.innerHTML = nivelHtml(); }
+
+  /* 2) Diagnóstico inicial: mini simulado com 3 questões por matéria do Banco */
+  async function diagnostico() {
+    if (!window.FT || !FT.cloudReady || !FT.cloudReady()) return toast("Entre na sua conta para fazer o diagnóstico.", "danger");
+    toast("Montando seu diagnóstico…");
+    try {
+      const meta = (await carregarMetaQuestoes()).filter(r => !r.privada && ["MC", "CE"].includes(r.tipo || "MC"));
+      const subs = App.db.subjects.filter(s => !s.archived && !/reda/i.test(s.name)).map(s => norm(s.name));
+      const porMat = {}; meta.forEach(r => { const m = norm(r.materia); if (subs.length && !subs.includes(m)) return; (porMat[m] = porMat[m] || []).push(r); });
+      const escolha = [];
+      Object.values(porMat).forEach(l => { const niv = ["facil", "medio", "dificil"]; niv.forEach(n => { const c = l.filter(r => r.nivel === n); if (c.length) escolha.push(c[Math.floor(Math.random() * c.length)]); }); });
+      const hashes = escolha.slice(0, 36).map(r => r.hash);
+      if (hashes.length < 5) return toast("Ainda não há questões suficientes no Banco para o diagnóstico das suas matérias.", "danger");
+      const rows = await carregarPorHashes(hashes);
+      const qs = rows.map(r => ({ ...r.question, tipo: r.question.tipo || r.tipo || "MC", banca: r.question.banca || r.banca, materia: r.question.materia || r.materia, bankHash: r.hash }));
+      UI.closeModal && UI.closeModal();
+      MG.loadExternalExam({ banca: "🧪 Diagnóstico inicial", questions: qs }, Math.max(20, qs.length * 3) * 60);
+      saveJ("ft24_diag", { at: Date.now(), n: qs.length });
+      App.switchTab("simulados"); try { MG.setMode("simulado"); } catch (e) {}
+      toast(`🧪 Diagnóstico com ${qs.length} questões (fácil, média e difícil de cada matéria). Ao terminar, o Plano usa o resultado.`);
+    } catch (e) { toast(`Não foi possível montar o diagnóstico: ${e.message}`, "danger"); }
+  }
+  function cardDiagNoPlano() {
+    const root = $("ft19PlanoRoot"); if (!root || $("ft24Diag")) return;
+    const d = loadJ("ft24_diag", null);
+    const c = document.createElement("div"); c.id = "ft24Diag"; c.className = "card";
+    c.innerHTML = `<div class="card-header"><span class="card-title">🧪 Diagnóstico inicial</span>${d ? `<span class="muted-sm">feito em ${new Date(d.at).toLocaleDateString("pt-BR")}</span>` : ""}</div>
+      <p class="muted-sm" style="margin-bottom:8px;">Um mini simulado com questões fácil, média e difícil de cada matéria. O resultado mede seu nível real em cada conteúdo e o Plano passa a usar isso — mais confiável do que só a sua impressão.</p>
+      <button class="btn ${d ? "" : "btn-primary"}" onclick="FT24.diagnostico()">${d ? "Refazer diagnóstico" : "Fazer diagnóstico agora"}</button>`;
+    root.prepend(c);
+  }
+
+  /* 3) Revisões unificadas: flashcards vencidos + conteúdos para reforçar */
+  function extrasRevisoes() {
+    const root = $("ft23RevRoot"); if (!root || $("ft24RevX")) return;
+    let fc = 0; try { const c = Cards.deckCounts(); App.db.decks.filter(d => !d.name.includes("::")).forEach(d => { const x = c[d.id]; if (x) fc += x.n + x.l + x.r; }); } catch (e) {}
+    const fracos = []; const m = FT19 && FT19.dominio ? FT19.dominio(60) : {};
+    Object.values(m).forEach(mm => Object.values(mm.cont).forEach(c => { if (c.t >= 5 && c.ok / c.t < .6) fracos.push({ m: mm.m, c: c.c, p: c.ok / c.t, t: c.t }); }));
+    fracos.sort((a, b) => a.p - b.p);
+    const box = document.createElement("div"); box.id = "ft24RevX"; box.className = "ft19-grid";
+    box.innerHTML = `<div class="card"><div class="card-header"><span class="card-title">🗂 Flashcards vencidos</span><b>${fc}</b></div>
+        <p class="muted-sm" style="margin-bottom:8px;">${fc ? "Cartões para revisar hoje." : "Nenhum cartão vencido. 🎉"}</p>${fc ? `<button class="btn btn-primary btn-sm" onclick="App.switchTab('flashcards')">Revisar cartões</button>` : ""}</div>
+      <div class="card"><div class="card-header"><span class="card-title">🎯 Conteúdos para reforçar</span><b>${fracos.length}</b></div>
+        ${fracos.slice(0, 5).map(f => `<div class="as-row"><span class="dot" style="background:#ef4444"></span><span>${esc(f.c)} <span class="muted-sm">• ${esc(f.m)} • ${Math.round(f.p * 100)}% em ${f.t}</span></span><button class="btn btn-sm" onclick='FT18.treinar(${JSON.stringify(f.m)}, ${JSON.stringify(f.c)})'>Treinar</button></div>`).join("") || `<p class="muted-sm">Nenhum conteúdo abaixo de 60% (com 5+ questões).</p>`}</div>`;
+    root.appendChild(box);
+  }
+
+  /* 4) Lembretes do calendário de vestibulares (1, 3 e 7 dias antes) */
+  function lembretes() {
+    const v = loadJ("ft23_vest", { ev: [] }), avisados = loadJ("ft24_avisos", {}), hojeS = Utils.todayStr();
+    v.ev.forEach(e => {
+      const n = Utils.daysBetween(hojeS, e.data); if (![0, 1, 3, 7].includes(n)) return;
+      const k = e.id + ":" + n; if (avisados[k]) return; avisados[k] = 1;
+      const tipo = { insc: "inscrição", prova: "prova", res: "resultado", outro: "data" }[e.tipo] || "data";
+      const msg = n === 0 ? `Hoje: ${tipo} — ${e.vest}!` : `Faltam ${n} dia${n > 1 ? "s" : ""} para a ${tipo} — ${e.vest}.`;
+      toast("📅 " + msg);
+      try { if ("Notification" in window && Notification.permission === "granted") navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification("Foco Total", { body: msg, icon: "./icon-192.png" }) : new Notification("Foco Total", { body: msg })); } catch (x) {}
+    });
+    saveJ("ft24_avisos", avisados);
+  }
+
+  function init() {
+    if (!window.App || !App._ft23 || !window.FT22) return setTimeout(init, 300);
+    const rh = App.renderHome.bind(App); App.renderHome = function () { const r = rh(); try { trocarNivel(); } catch (e) {} return r; };
+    const rt = App.renderTab.bind(App); App.renderTab = function (t) { const r = rt(t); try { if (t === "plano") cardDiagNoPlano(); if (t === "revisoes") extrasRevisoes(); } catch (e) { console.warn(e); } return r; };
+    try { trocarNivel(); lembretes(); } catch (e) {}
+    setInterval(() => { try { lembretes(); } catch (e) {} }, 3600000);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 2700)); else setTimeout(init, 2700);
+  return { diagnostico, explicarXP, xpInfo };
+})();
+window.FT24 = FT24;
+</script>
+
 </body>
 </html>
