@@ -8274,6 +8274,7 @@ const VipCloud = (() => {
       ftPlano: readRaw("ft19_plano"),
       ftDesafios: readRaw("ft20_desafios"),
       ftVest: readRaw("ft23_vest"),
+      ftRevisoes: readRaw("ft26_revisoes"),
       ftExtras: { mgRedacoes: readRaw("mg_v10_redacoes") || [], favs: readRaw("ft18_favs") || [], fonte: readRaw("ft18_font"), relatorios: readRaw("ft20_relatorios") || [], diags: readRaw("ft25_diags") || [], iaLim: readRaw("ft23_ia_lim"), onboard: readRaw("ft25_onboard") }
     };
   }
@@ -8403,7 +8404,7 @@ const VipCloud = (() => {
     out.mgSeen = [...new Set([...(L.mgSeen || []), ...(R.mgSeen || [])])].slice(-6000);
     out.mgExam = L.mgExam || R.mgExam || null;
     const novo = (a, b) => (!a ? b || null : !b ? a : ((Number(b.atualizadoEm) || 0) > (Number(a.atualizadoEm) || 0) ? b : a));
-    out.ftPlano = novo(L.ftPlano, R.ftPlano); out.ftDesafios = novo(L.ftDesafios, R.ftDesafios); out.ftVest = novo(L.ftVest, R.ftVest);
+    out.ftPlano = novo(L.ftPlano, R.ftPlano); out.ftDesafios = novo(L.ftDesafios, R.ftDesafios); out.ftVest = novo(L.ftVest, R.ftVest); out.ftRevisoes = novo(L.ftRevisoes, R.ftRevisoes);
     { // v25: junta dados extras sem perder nada (listas por "at", valores simples preferem o aparelho atual)
       const a = L.ftExtras || {}, b = R.ftExtras || {}, ex = {};
       const uniao = (x, y) => { const m = new Map(); [...(Array.isArray(y) ? y : []), ...(Array.isArray(x) ? x : [])].forEach(v => m.set(v && typeof v === "object" ? (v.at || JSON.stringify(v)) : v, v)); return [...m.values()].sort((p, q) => ((q && q.at) || 0) - ((p && p.at) || 0)); };
@@ -8424,7 +8425,7 @@ const VipCloud = (() => {
       const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
       set("mg_v9_error_notebook", m.mgErrors); set("mg_v10_hist", m.mgHist); set("mg_v10_revisar", m.mgRevisar);
       set("mg_v10_bank_seen", m.mgSeen); set("mg_v10_pdf_pending", m.mgPdfPending); set("ft13_bizuario", m.mgBizu || []);
-      if (m.ftPlano) set("ft19_plano", m.ftPlano); if (m.ftDesafios) set("ft20_desafios", m.ftDesafios); if (m.ftVest) set("ft23_vest", m.ftVest);
+      if (m.ftPlano) set("ft19_plano", m.ftPlano); if (m.ftDesafios) set("ft20_desafios", m.ftDesafios); if (m.ftVest) set("ft23_vest", m.ftVest); if (m.ftRevisoes) set("ft26_revisoes", m.ftRevisoes);
       if (m.ftExtras) { const e = m.ftExtras; set("mg_v10_redacoes", e.mgRedacoes || []); set("ft18_favs", e.favs || []); set("ft20_relatorios", e.relatorios || []); set("ft25_diags", e.diags || []); if (e.fonte != null) set("ft18_font", e.fonte); if (e.iaLim != null) set("ft23_ia_lim", e.iaLim); if (e.onboard != null) set("ft25_onboard", e.onboard); }
       if (window.FT13 && FT13.onBizu) try { FT13.onBizu(); } catch (e) {}
       if (m.mgExam && !local.mgExam) set("mg_v9_exam_state", m.mgExam);
@@ -13913,6 +13914,94 @@ const FT25 = (() => {
   return { revisar, virarCard, verErro, registrarDiag, ultimoDiag, niveisDoDiag, pesoProva, ajustar, focoAssunto, pendentesOntem, detalheConteudo, onboarding, fimOnboard, ajuda, privacidade, aprovado, contraste };
 })();
 window.FT25 = FT25;
+</script>
+
+<style id="ft-v26-css">
+.ft26-top { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.ft26-int { display:flex; gap:6px; flex-wrap:wrap; } .ft26-int label { display:flex; gap:4px; align-items:center; padding:6px 10px; border:1px solid var(--ft21-line, var(--border)); border-radius:999px; font-size:.8rem; cursor:pointer; }
+.ft26-hist { font-size:.7rem; color:var(--text-muted); grid-column:1 / -1; }
+</style>
+<script id="ft-v26-js">
+/* ===== FOCO TOTAL v26 — Revisões criadas pelo dono da conta (1, 7, 15 e 30 dias por padrão) ===== */
+const FT26 = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const toast = (m, t) => { if (window.UI) UI.toast(m, t); };
+  const DIA = 86400000, K = "ft26_revisoes";
+  const PADRAO = [1, 7, 15, 30];
+  const load = () => { try { return JSON.parse(localStorage.getItem(K) || "null") || { itens: [], atualizadoEm: 0 }; } catch (e) { return { itens: [], atualizadoEm: 0 }; } };
+  const save = d => { d.atualizadoEm = Date.now(); try { localStorage.setItem(K, JSON.stringify(d)); } catch (e) {} if (window.VipCloud && VipCloud.schedulePush) VipCloud.schedulePush(); };
+  const ini = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const sub = id => (App.db.subjects || []).find(s => s.id === id) || { name: "Geral", emoji: "📘", color: "#7c3aed" };
+  let aba = "pend";
+
+  function render() {
+    const root = $("ft23RevRoot"); if (!root) return;
+    const d = load(), hoje = ini(Date.now()), amanha = hoje + DIA;
+    const ativos = d.itens.filter(r => !r.done);
+    const pend = ativos.filter(r => r.due < amanha).sort((a, b) => a.due - b.due);
+    const hojeL = pend.filter(r => r.due >= hoje), atras = pend.filter(r => r.due < hoje);
+    const agend = ativos.filter(r => r.due >= amanha).sort((a, b) => a.due - b.due), feitas = d.itens.filter(r => r.done).sort((a, b) => (b.doneEm || 0) - (a.doneEm || 0));
+    const card = r => {
+      const s = sub(r.subjectId), iv = r.intervalos || PADRAO, late = !r.done && r.due < hoje, dias = Math.round((ini(r.due) - hoje) / DIA);
+      return `<div class="ft23-rev" style="--c:${esc(s.color || "#7c3aed")}"><div><b>${esc((s.emoji || "") + " " + s.name)}</b> <span class="muted-sm">R${Math.min(iv.length, (r.step || 0) + 1)}</span></div>
+        <div class="r">${r.done ? "<b>✅ concluída</b>" : late ? `<b class="late">${new Date(r.due).toLocaleDateString("pt-BR")}</b>atrasada` : dias <= 0 ? "<b>hoje</b>" : `<b>${dias} dia${dias > 1 ? "s" : ""}</b>${new Date(r.due).toLocaleDateString("pt-BR")}`}</div>
+        <div class="ft23-steps">${iv.map((n, i) => `<span class="${r.done || i < (r.step || 0) ? "ok" : i === (r.step || 0) ? "on" : ""}">${n}</span>`).join("")}</div>
+        ${r.texto ? `<div class="q" style="font-style:italic">${esc(r.texto)}</div>` : ""}
+        ${(r.hist || []).length ? `<div class="ft26-hist">Revisado em: ${r.hist.slice(-4).map(h => new Date(h).toLocaleDateString("pt-BR")).join(", ")}</div>` : ""}
+        <div class="ft25-acts">${r.done ? `<button class="btn btn-sm" onclick="FT26.reabrir('${r.id}')">↺ Reabrir</button>` : `<button class="btn btn-sm ft25-ok" onclick="FT26.feita('${r.id}')">✅ Revisei</button><button class="btn btn-sm" onclick="FT26.amanha('${r.id}')">⏭ Rever amanhã</button>`}<button class="btn btn-sm" onclick="FT26.editar('${r.id}')">✏️</button><button class="btn btn-sm" aria-label="Excluir" onclick="FT26.excluir('${r.id}')">🗑</button></div></div>`;
+    };
+    root.innerHTML = `<div class="card"><div class="ft26-top"><span class="card-title">🔁 Minhas revisões</span><button class="btn btn-primary btn-sm" onclick="FT26.nova()">+ Nova revisão</button></div>
+      <p class="muted-sm" style="margin:6px 0 10px;">Só entra aqui o que você cadastrar. Ao marcar ✅ Revisei, ela volta no próximo intervalo (1, 7, 15 e 30 dias, ou os que você escolher). Cada conta tem as suas próprias revisões.</p>
+      <div class="ft23-seg">${[["pend", `Pendentes (${pend.length})`], ["agend", `Agendadas (${agend.length})`], ["feitas", `Concluídas (${feitas.length})`]].map(([k, l]) => `<button class="${aba === k ? "on" : ""}" onclick="FT26.aba('${k}')">${l}</button>`).join("")}</div>
+      ${aba === "pend" ? (pend.length ? `<div class="ft23-sec"><h3>Hoje <small>(${hojeL.length})</small></h3></div>${hojeL.map(card).join("") || `<p class="muted-sm">Nada para hoje.</p>`}
+          ${atras.length ? `<div class="ft23-sec"><h3>Atrasadas <small>(${atras.length})</small></h3><button class="btn btn-sm" onclick="FT26.adiarTodas()">Passar todas para amanhã</button></div>${atras.map(card).join("")}` : ""}`
+          : `<div class="empty-state">Nenhuma revisão pendente. Toque em “+ Nova revisão” depois de estudar um conteúdo.</div>`)
+        : aba === "agend" ? (agend.map(card).join("") || `<div class="empty-state">Nenhuma revisão agendada.</div>`)
+        : (feitas.map(card).join("") || `<div class="empty-state">Nenhuma revisão concluída ainda.</div>`)}
+      </div>
+      <p class="muted-sm" style="margin:4px 4px 12px;">Os erros das questões ficam no <a href="#" onclick="App.switchTab('simulados');setTimeout(()=>MG.setMode('erros'),200);return false;">Caderno de Erros</a>, separados destas revisões.</p>`;
+  }
+  function form(r) {
+    const e = r || {}, subs = (App.db.subjects || []).filter(s => !s.archived), iv = e.intervalos || PADRAO;
+    UI.openModal(`<h3 style="margin-bottom:10px;">${r ? "Editar" : "Nova"} revisão</h3>
+      <div class="field"><label>Matéria</label><select id="f26S">${subs.map(s => `<option value="${esc(s.id)}" ${(e.subjectId || App.db.timerPrefs.subjectId) === s.id ? "selected" : ""}>${esc(s.emoji + " " + s.name)}</option>`).join("")}</select></div>
+      <div class="field"><label>O que revisar</label><input id="f26T" maxlength="140" value="${esc(e.texto || "")}" placeholder="Ex.: Estequiometria — páginas 150 a 165"></div>
+      <div class="field"><label>Estudei em</label><input type="date" id="f26D" value="${esc(e.estudadoEm || Utils.todayStr())}"></div>
+      <div class="field"><label>Intervalos (dias)</label><div class="ft26-int">${[["1,7,15,30", "1 · 7 · 15 · 30"], ["1,7,30", "1 · 7 · 30"], ["1,3,7", "1 · 3 · 7"]].map(([v, l]) => `<label><input type="radio" name="f26I" value="${v}" ${iv.join(",") === v ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
+      <div class="modal-actions"><button class="btn" onclick="UI.closeModal()">Cancelar</button><button class="btn btn-primary" id="f26Salvar">Salvar</button></div>`);
+    $("f26Salvar").onclick = () => {
+      const d = load(), intervalos = (document.querySelector('input[name="f26I"]:checked')?.value || "1,7,15,30").split(",").map(Number);
+      const estudadoEm = $("f26D").value || Utils.todayStr(), base = Utils.parseDate(estudadoEm).getTime();
+      const item = { id: e.id || Utils.uid(), subjectId: $("f26S").value, texto: $("f26T").value.trim(), estudadoEm, intervalos, step: e.step || 0, hist: e.hist || [], done: !!e.done, criadoEm: e.criadoEm || Date.now() };
+      item.due = e.id && e.intervalos && e.intervalos.join() === intervalos.join() && e.estudadoEm === estudadoEm ? e.due : base + intervalos[Math.min(item.step, intervalos.length - 1)] * DIA;
+      d.itens = d.itens.filter(x => x.id !== item.id).concat(item); save(d); UI.closeModal(); render(); toast(r ? "Revisão atualizada." : "🔁 Revisão criada.");
+    };
+  }
+  function mexer(id, fn) { const d = load(), r = d.itens.find(x => x.id === id); if (!r) return; fn(r); save(d); render(); }
+  function feita(id) {
+    mexer(id, r => {
+      const iv = r.intervalos || PADRAO; r.hist = [...(r.hist || []), Date.now()].slice(-20); r.step = (r.step || 0) + 1;
+      if (r.step >= iv.length) { r.done = true; r.doneEm = Date.now(); toast("🏆 Revisão concluída — todos os intervalos feitos!"); }
+      else { r.due = ini(Date.now()) + iv[r.step] * DIA; toast(`✅ Próxima revisão em ${iv[r.step]} dia${iv[r.step] > 1 ? "s" : ""}.`); }
+    });
+  }
+  function amanha(id) { mexer(id, r => { r.due = ini(Date.now()) + DIA; }); toast("⏭ Fica para amanhã."); }
+  function adiarTodas() { const d = load(), h = ini(Date.now()); d.itens.forEach(r => { if (!r.done && r.due < h) r.due = h + DIA; }); save(d); render(); toast("Atrasadas passadas para amanhã."); }
+  function reabrir(id) { mexer(id, r => { r.done = false; r.step = Math.max(0, (r.intervalos || PADRAO).length - 1); r.due = ini(Date.now()); }); }
+  function excluir(id) { if (!confirm("Excluir esta revisão?")) return; const d = load(); d.itens = d.itens.filter(x => x.id !== id); save(d); render(); }
+  function editar(id) { const r = load().itens.find(x => x.id === id); if (r) form(r); }
+  const pendentesHoje = () => load().itens.filter(r => !r.done && r.due < ini(Date.now()) + DIA).length;
+
+  function init() {
+    if (!window.App || !App._ft23 || !window.FT25) return setTimeout(init, 300);
+    const rt = App.renderTab.bind(App); App.renderTab = function (t) { if (t === "revisoes") return render(); return rt(t); };
+    if (App.tab === "revisoes") render();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 3300)); else setTimeout(init, 3300);
+  return { render, nova: () => form(null), editar, feita, amanha, adiarTodas, reabrir, excluir, aba: k => { aba = k; render(); }, pendentesHoje };
+})();
+window.FT26 = FT26;
 </script>
 
 </body>
