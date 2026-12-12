@@ -2079,6 +2079,7 @@ window.addEventListener("hashchange", function () { if (/(^|[#&])(access_token|e
  <div class="card" style="border-left:4px solid var(--accent);">
  <div class="card-header"><span class="card-title" id="nowPlayingLabel">Nada tocando no momento</span>
  <button class="btn btn-sm" onclick="AudioEngine.toggleAll()">⏯ Tocar / pausar tudo</button></div>
+ <label style="display:flex;gap:6px;align-items:center;font-size:.8rem;margin:4px 0;"><input type="checkbox" id="ft26AudioCompat" onchange="try{localStorage.setItem('ft26_audio_compat', this.checked ? '1' : '0')}catch(e){}; UI.toast('Recarregando o áudio…'); setTimeout(() => location.reload(), 600)"> 🔧 Modo compatível — use se a música não sair som neste aparelho (ela pode parar com a tela apagada)</label>
  <p style="font-size:0.8rem;color:var(--text-muted);">🎧 Lofi, chuva e ruídos continuam tocando com o Chrome minimizado ou a tela apagada (controles na tela de bloqueio). O YouTube para em segundo plano por regra do próprio YouTube. Tudo funciona offline, exceto o YouTube.</p>
  <div class="field" style="margin-top:10px;"><label>Cenas prontas</label><div id="scenesRow" class="chips"></div></div>
  </div>
@@ -3029,10 +3030,17 @@ const AudioEngine = {
  A.applyMasterGain(true);
  // v12: toca por um elemento <audio> → o Android/iOS mantém a música com o Chrome minimizado ou a tela apagada
  try {
- if (A.ctx.createMediaStreamDestination) {
+ // v26: em alguns aparelhos o <audio> com stream "toca" mudo → modo compatível (saída direta) e detecção automática
+ if (A.ctx.createMediaStreamDestination && localStorage.getItem("ft26_audio_compat") !== "1") {
  A.bgDest = A.ctx.createMediaStreamDestination(); A.comp.connect(A.bgDest);
  A.bgEl = document.createElement("audio"); A.bgEl.id = "ftBgAudio"; A.bgEl.setAttribute("playsinline", ""); A.bgEl.srcObject = A.bgDest.stream; document.body.appendChild(A.bgEl);
- A.bgEl.play().then(() => { try { A.comp.disconnect(A.ctx.destination); A.bgMode = true; } catch (e) {} }).catch(() => {});
+ A.bgEl.play().then(() => {
+ try { A.comp.disconnect(A.ctx.destination); A.bgMode = true; } catch (e) {}
+ const t0 = A.bgEl.currentTime;
+ setTimeout(() => { // se o elemento não avançou, o aparelho não está tocando o stream → volta para a saída direta
+ if (A.bgMode && A.bgEl && A.bgEl.currentTime - t0 < 0.3) { try { A.comp.connect(A.ctx.destination); A.bgEl.pause(); } catch (e) {} A.bgMode = false; try { localStorage.setItem("ft26_audio_compat", "1"); } catch (e) {} }
+ }, 1800);
+ }).catch(() => {});
  }
  } catch (e) {}
  }
@@ -13997,6 +14005,7 @@ const FT26 = (() => {
     if (!window.App || !App._ft23 || !window.FT25) return setTimeout(init, 300);
     const rt = App.renderTab.bind(App); App.renderTab = function (t) { if (t === "revisoes") return render(); return rt(t); };
     if (App.tab === "revisoes") render();
+    setInterval(() => { const c = document.getElementById("ft26AudioCompat"); if (c) c.checked = localStorage.getItem("ft26_audio_compat") === "1"; }, 1500);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 3300)); else setTimeout(init, 3300);
   return { render, nova: () => form(null), editar, feita, amanha, adiarTodas, reabrir, excluir, aba: k => { aba = k; render(); }, pendentesHoje };
