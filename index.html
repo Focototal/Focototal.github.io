@@ -9053,6 +9053,26 @@ const VipAdmin = (() => {
     }
   }
 
+  // Excluir conta: apaga login, perfil e dados sincronizados. A pessoa pode se cadastrar de novo depois.
+  // Bloquear é diferente: mantém o perfil com status "blocked", então ela não consegue voltar.
+  async function deleteUser(email) {
+    const tok = getTokens();
+    if (!isAdminUser(tok) || !email) return;
+    if (!confirm(`Excluir a conta ${email}?\n\nO login, o perfil e os dados salvos dela serão apagados. Ela poderá criar uma conta nova depois.\n\n(Para impedir que volte, use Bloquear.)`)) return;
+    try {
+      const r = await fetch(`${BASE_URL}/rest/v1/rpc/ft_admin_excluir_conta`, { method: "POST", headers: hdrs(tok.access_token), body: JSON.stringify({ p_email: email }) });
+      if (!r.ok) {
+        if (r.status !== 404) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`);
+        // função do servidor ainda não instalada: remove só o perfil (o login continua existindo)
+        const d = await fetch(`${BASE_URL}/rest/v1/vip_profiles?email=eq.${encodeURIComponent(email)}`, { method: "DELETE", headers: { ...hdrs(tok.access_token), "Prefer": "return=minimal" } });
+        if (!d.ok) throw new Error(`HTTP ${d.status}`);
+        if (window.UI) UI.toast("Perfil removido. Para apagar também o login, falta instalar a função no Supabase.", "warning");
+      } else if (window.UI) UI.toast(`🗑 ${email} excluída.`);
+      await logEvent("excluir_usuario", email, "", tok);
+      await loadAdminData();
+    } catch (e) { if (window.UI) UI.toast(`Erro ao excluir: ${e.message}`, "danger"); }
+  }
+
   async function preApproveUser() {
     const tok = getTokens();
     if (!isAdminUser(tok)) return;
@@ -9169,6 +9189,7 @@ const VipAdmin = (() => {
               ${u.status !== "approved" ? `<button type="button" class="btn btn-sm btn-success" onclick="VipAdmin.updateUser('${esc(u.email)}',{status:'approved'},'aprovar_usuario')">✓ Aprovar</button>` : ""}
               ${u.status !== "blocked" ? `<button type="button" class="btn btn-sm btn-danger" onclick="VipAdmin.updateUser('${esc(u.email)}',{status:'blocked'},'bloquear_usuario')">🚫 Bloquear</button>` : ""}
               <button type="button" class="btn btn-sm" onclick="VipAdmin.updateUser('${esc(u.email)}',{plan:'${u.plan === "vip" ? "free" : "vip"}'},'alterar_plano')">${u.plan === "vip" ? "⬇ Free" : "⭐ VIP"}</button>
+              ${u.status !== "blocked" ? `<button type="button" class="btn btn-sm" title="Apaga a conta e os dados. A pessoa pode criar outra depois." onclick="VipAdmin.deleteUser('${esc(u.email)}')">🗑 Excluir</button>` : ""}
             `}
           </td>
         </tr>`;
@@ -9331,7 +9352,7 @@ const VipAdmin = (() => {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
   return {
-    loadAdminData, updateUser, preApproveUser, saveGlobalConfig, exportUsersCsv,
+    loadAdminData, updateUser, deleteUser, preApproveUser, saveGlobalConfig, exportUsersCsv,
     setSubTab, setFilter, setSearch, recheckAccess, logoutBlocked, getPlan, getLimits, myLimits, limitsOn
   };
 })();
