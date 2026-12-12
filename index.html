@@ -12297,5 +12297,373 @@ const FT18 = (() => {
 window.FT18 = FT18;
 </script>
 
+<script id="ft-v19-js">
+/* ==========================================================================
+   FOCO TOTAL v19 — Plano de Aprovação, "Seu próximo passo", Mapa de Domínio,
+   Índice de Prontidão, Relatório semanal e menu agrupado no celular.
+   Regra: toda recomendação é explicável, editável e não finge precisão.
+   ========================================================================== */
+const FT19 = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const toast = (m, t) => { if (window.UI) UI.toast(m, t); };
+  const loadJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } };
+  const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  const DIA = 86400000;
+  const hoje = () => (window.Utils && Utils.todayStr) ? Utils.todayStr() : new Date().toISOString().slice(0, 10);
+  const subs = () => ((window.App && App.db && App.db.subjects) || []).filter(s => !s.archived);
+  const PROVAS = ["ENEM", "UnB / PAS", "UEG", "UFG", "UFU", "Fuvest", "Unicamp", "Medicina (outros)", "EsPCEx", "AFA", "EFOMM", "Outro"];
+  const NIVEL = ["", "Muito fraco", "Fraco", "Médio", "Bom", "Forte"];
+  const jsq = v => JSON.stringify(v).replace(/'/g, "&#39;");
+
+  /* ================= DADOS DE DESEMPENHO ================= */
+  function itens(dias) {
+    const cut = Date.now() - dias * DIA, out = [];
+    loadJ("mg_v10_hist", []).forEach(h => { if ((h.at || 0) >= cut && Array.isArray(h.itens)) h.itens.forEach(x => out.push({ ...x, at: h.at, avulso: !!h.avulso })); });
+    return out;
+  }
+  const nota = x => typeof x.nota === "number" ? x.nota : (x.ok ? 1 : 0);
+  function dominio(dias = 90) {
+    const map = {};
+    itens(dias).forEach(x => {
+      const m = x.m || "Geral", c = String(x.a || "Geral").split(/\s*[:—–]\s*/)[0].trim() || "Geral";
+      map[m] = map[m] || { m, t: 0, ok: 0, cont: {} };
+      const mm = map[m]; mm.t++; mm.ok += nota(x);
+      mm.cont[c] = mm.cont[c] || { c, t: 0, ok: 0 }; mm.cont[c].t++; mm.cont[c].ok += nota(x);
+    });
+    return map;
+  }
+  const MIN_AMOSTRA = 5;
+  function minutosHoje() {
+    const d = hoje(), out = {};
+    ((App.db && App.db.sessions) || []).forEach(s => { if (s.date === d) out[s.subjectId] = (out[s.subjectId] || 0) + s.durMs / 60000; });
+    return out;
+  }
+
+  /* ================= 1) PLANO DE APROVAÇÃO ================= */
+  const plano = () => loadJ("ft19_plano", null);
+  function abrirPlanoForm() {
+    const p = plano() || {};
+    const niveis = p.niveis || {};
+    UI.openModal(`<h3 style="margin-bottom:6px;">🧠 Plano de Aprovação</h3>
+      <p class="muted-sm" style="margin-bottom:10px;">Leva 1 minuto. Você pode mudar tudo depois.</p>
+      <div class="field"><label>Prova principal</label><select id="f19Prova">${PROVAS.map(x => `<option ${p.prova === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
+      <div class="field"><label>Data da prova</label><input type="date" id="f19Data" value="${esc(p.data || "")}"></div>
+      <div class="field"><label>Horas por dia para estudar</label><input type="number" id="f19Horas" min="0.5" max="14" step="0.5" value="${esc(p.horas || 4)}"></div>
+      <div class="field"><label>Dias de estudo na semana</label><select id="f19Dias">${[7, 6, 5, 4, 3].map(n => `<option value="${n}" ${Number(p.dias || 6) === n ? "selected" : ""}>${n} dias${n === 6 ? " (1 de descanso)" : ""}</option>`).join("")}</select></div>
+      <label style="font-weight:700; display:block; margin:8px 0 4px;">Como você se sente em cada matéria?</label>
+      <div class="ft19-niveis">${subs().map(s => `<div class="ft19-nv"><span>${esc(s.emoji || "📘")} ${esc(s.name)}</span><select data-sub="${esc(s.id)}">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(niveis[s.id] || 3) === n ? "selected" : ""}>${NIVEL[n]}</option>`).join("")}</select></div>`).join("")}</div>
+      <div class="modal-actions"><button class="btn" onclick="UI.closeModal()">Cancelar</button><button class="btn btn-primary" id="f19Gerar">Gerar meu plano</button></div>`);
+    $("f19Gerar").onclick = () => {
+      const np = { prova: $("f19Prova").value, data: $("f19Data").value, horas: Math.max(0.5, Math.min(14, Number($("f19Horas").value) || 4)), dias: Number($("f19Dias").value) || 6, niveis: {}, criadoEm: p.criadoEm || Date.now(), atualizadoEm: Date.now() };
+      document.querySelectorAll(".ft19-nv select").forEach(sel => { np.niveis[sel.dataset.sub] = Number(sel.value); });
+      saveJ("ft19_plano", np); aplicarNoApp(np); UI.closeModal();
+      toast("✅ Plano criado! Veja em 🧠 Plano."); App.switchTab("plano");
+    };
+  }
+  // pesos por matéria: nível declarado + desempenho real (quando há dados suficientes)
+  function pesos(p) {
+    const dom = dominio(60), out = [];
+    subs().forEach(s => {
+      const nv = Number((p.niveis || {})[s.id] || 3);
+      let w = 6 - nv; const motivos = [`você marcou nível "${NIVEL[nv]}"`];
+      const d = Object.values(dom).find(x => norm(x.m) === norm(s.name));
+      if (d && d.t >= MIN_AMOSTRA * 2) {
+        const pc = d.ok / d.t;
+        if (pc < .5) { w += 2; motivos.push(`acerto de ${Math.round(pc * 100)}% em ${d.t} questões`); }
+        else if (pc < .7) { w += 1; motivos.push(`acerto de ${Math.round(pc * 100)}% em ${d.t} questões`); }
+        else if (pc >= .85) { w = Math.max(1, w - 1); motivos.push(`já acerta ${Math.round(pc * 100)}%`); }
+      }
+      if (/reda/i.test(s.name)) w = Math.max(w, 2);
+      out.push({ s, w: Math.max(1, w), motivos });
+    });
+    return out;
+  }
+  function diasAteProva(p) { if (!p || !p.data) return null; return Math.ceil((new Date(p.data + "T12:00:00") - Date.now()) / DIA); }
+  function montarSemana(p) {
+    const ps = pesos(p), tot = ps.reduce((a, x) => a + x.w, 0) || 1;
+    const dRest = diasAteProva(p);
+    const minDia = Math.round(p.horas * 60), revisao = Math.round(minDia * (dRest !== null && dRest < 60 ? .25 : .15));
+    const conteudo = minDia - revisao;
+    const semana = Number(p.dias || 6), porSemana = conteudo * semana;
+    // minutos semanais por matéria, em blocos de 50 min (25 min se o dia for curto) — menos troca de matéria no mesmo dia
+    const U = p.horas >= 3 ? 50 : 25;
+    const alvo = ps.map(x => ({ ...x, min: Math.max(U, Math.round(porSemana * x.w / tot / U) * U) }));
+    const fila = []; alvo.forEach(x => { for (let i = 0; i < x.min / U; i++) fila.push(x.s.id); });
+    // espalha intercalando matérias
+    const porMat = {}; fila.forEach(id => porMat[id] = (porMat[id] || 0) + 1);
+    const ordem = []; let resta = true;
+    while (resta) { resta = false; Object.keys(porMat).sort((a, b) => porMat[b] - porMat[a]).forEach(id => { if (porMat[id] > 0) { ordem.push(id); porMat[id]--; resta = true; } }); }
+    const dias = [], nomes = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    const ativos = semana >= 7 ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0].slice(0, semana);
+    const blocosDia = Math.max(1, Math.round(conteudo / U)); let k = 0;
+    for (let d = 0; d < 7; d++) {
+      if (!ativos.includes(d)) { dias.push({ d, nome: nomes[d], descanso: true, blocos: [] }); continue; }
+      const bl = {}; for (let i = 0; i < blocosDia && k < ordem.length; i++, k++) bl[ordem[k]] = (bl[ordem[k]] || 0) + U;
+      const simulado = dRest !== null && dRest < 120 && d === 6;
+      dias.push({ d, nome: nomes[d], descanso: false, blocos: Object.entries(bl).map(([id, min]) => ({ id, min })), revisao, simulado });
+    }
+    return { dias, alvo, minDia, revisao, dRest };
+  }
+  function aplicarNoApp(p) {
+    try {
+      const sem = montarSemana(p), db = App.db;
+      db.goals.dailyMin = Math.round(p.horas * 60);
+      const semana = Number(p.dias || 6);
+      sem.alvo.forEach(x => { const s = db.subjects.find(y => y.id === x.s.id); if (s) s.dailyGoalMin = Math.max(5, Math.round(x.min / semana)); });
+      if (p.data) {
+        const t = `🎯 ${p.prova}`; let dd = db.ddays.find(x => x.title === t);
+        if (dd) dd.date = p.data; else db.ddays.push({ id: (window.Utils && Utils.uid) ? Utils.uid() : String(Date.now()), title: t, date: p.data });
+      }
+      Storage.set(db); if (App.renderAll) App.renderAll();
+    } catch (e) { console.warn("plano → app", e); }
+  }
+  const nomeSub = id => { const s = subs().find(x => x.id === id); return s ? `${s.emoji || "📘"} ${s.name}` : "Matéria"; };
+  function renderPlano() {
+    const root = $("ft19PlanoRoot"); if (!root) return;
+    const p = plano();
+    if (!p) {
+      root.innerHTML = `<div class="card ft19-hero"><h2>🧠 Plano de Aprovação</h2>
+        <p>Diga qual é a sua prova, quando ela acontece e quanto tempo você tem. O Foco Total monta sua semana, distribui as matérias pelo seu nível e reserva tempo para revisão e simulados.</p>
+        <button class="btn btn-primary" onclick="FT19.abrirPlanoForm()">Criar meu plano (1 min)</button></div>`;
+      return;
+    }
+    const sem = montarSemana(p), dHoje = new Date().getDay(), feito = minutosHoje();
+    const hojeD = sem.dias.find(x => x.d === dHoje);
+    root.innerHTML = `<div class="card"><div class="card-header"><span class="card-title">🧠 Meu plano — ${esc(p.prova)}</span><button class="btn btn-sm" onclick="FT19.abrirPlanoForm()">✏️ Editar</button></div>
+        <div class="ft19-kpis">
+          <div><b>${sem.dRest === null ? "—" : sem.dRest < 0 ? "Prova passou" : sem.dRest}</b><span>${sem.dRest === null ? "sem data" : "dias até a prova"}</span></div>
+          <div><b>${(p.horas).toString().replace(".", ",")}h</b><span>por dia</span></div>
+          <div><b>${p.dias}</b><span>dias/semana</span></div>
+        </div>
+        <p class="muted-sm">As metas diárias de cada matéria e o D-Day já foram atualizados com este plano. ${sem.dRest !== null && sem.dRest < 60 ? "Reta final: aumentei o tempo de revisão para 25%." : ""}</p></div>
+      <div class="card"><div class="card-header"><span class="card-title">📍 Hoje (${esc(hojeD.nome)})</span></div>
+        ${hojeD.descanso ? `<p>Dia de descanso. Descansar também é parte do plano. 😌</p>` :
+          hojeD.blocos.map(b => { const f = Math.round(feito[b.id] || 0), ok = f >= b.min; return `<div class="ft19-hoje ${ok ? "ok" : ""}"><span>${esc(nomeSub(b.id))}</span><span class="muted-sm">${f}/${b.min} min</span>${ok ? `<b>✓</b>` : `<button class="btn btn-sm btn-primary" onclick='FT19.estudar(${jsq(b.id)})'>▶ Estudar</button>`}</div>`; }).join("") +
+          `<div class="ft19-hoje"><span>🔁 Revisão (erros + flashcards)</span><span class="muted-sm">${sem.revisao} min</span><button class="btn btn-sm" onclick="FT19.revisar()">Revisar</button></div>` +
+          (hojeD.simulado ? `<div class="ft19-hoje"><span>⚔️ Simulado da semana</span><span></span><button class="btn btn-sm" onclick="App.switchTab('simulados')">Abrir</button></div>` : "")}
+      </div>
+      <div class="card"><div class="card-header"><span class="card-title">🗓 Semana</span></div>
+        <div class="ft19-semana">${sem.dias.map(d => `<div class="ft19-dia ${d.d === dHoje ? "hoje" : ""}"><b>${d.nome}</b>${d.descanso ? `<span class="muted-sm">descanso</span>` : d.blocos.map(b => `<span class="ft19-bl">${esc(nomeSub(b.id))} · ${b.min}′</span>`).join("") + `<span class="ft19-bl rev">🔁 ${d.revisao}′</span>` + (d.simulado ? `<span class="ft19-bl sim">⚔️ Simulado</span>` : "")}</div>`).join("")}</div></div>
+      <div class="card"><div class="card-header"><span class="card-title">🤔 Por que essa divisão?</span></div>
+        ${sem.alvo.sort((a, b) => b.min - a.min).map(x => `<div class="ft19-why"><b>${esc(nomeSub(x.s.id))}</b> — ${Math.round(x.min / 60 * 10) / 10}h/semana. <span class="muted-sm">Porque ${esc(x.motivos.join("; "))}.</span></div>`).join("")}
+        <p class="muted-sm" style="margin-top:8px;">O plano se ajusta sozinho conforme você resolve questões: matérias com acerto baixo ganham mais tempo. Toque em ✏️ Editar para mudar seu nível, horas ou data.</p></div>`;
+  }
+  function estudar(id) {
+    try { App.db.timerPrefs.subjectId = id; Storage.set(App.db); } catch (e) {}
+    App.switchTab("estudar"); toast(`Matéria selecionada: ${nomeSub(id)}. Toque em iniciar.`);
+  }
+  function revisar() {
+    const due = (window.MG && MG.srsDue) ? MG.srsDue().length : 0;
+    if (due) return MG.refazerErros();
+    App.switchTab("flashcards");
+  }
+
+  /* ================= 2) SEU PRÓXIMO PASSO (Início) ================= */
+  function passos() {
+    const out = [];
+    try { const ex = MG.getExam(); if (ex && !ex.graded && ex.questions && ex.questions.length) out.push({ ic: "⏸", t: "Termine o simulado em andamento", why: `${MG.answeredCount(ex)} de ${ex.questions.length} respondidas — terminar dá o diagnóstico completo.`, btn: "Continuar", act: "FT18.continuarSimulado()" }); } catch (e) {}
+    try { const due = MG.srsDue().length; if (due) out.push({ ic: "🔁", t: `Revise ${due} erro${due > 1 ? "s" : ""} de hoje`, why: "Revisar no dia certo (1, 3 e 7 dias) é o que fixa o conteúdo.", btn: "Revisar", act: "MG.refazerErros()" }); } catch (e) {}
+    const p = plano();
+    if (p) {
+      const sem = montarSemana(p), d = sem.dias.find(x => x.d === new Date().getDay()), feito = minutosHoje();
+      const falta = d && !d.descanso ? d.blocos.map(b => ({ ...b, f: feito[b.id] || 0 })).filter(b => b.f < b.min).sort((a, b) => (b.min - b.f) - (a.min - a.f))[0] : null;
+      if (falta) out.push({ ic: "📚", t: `Estude ${nomeSub(falta.id)} — ${Math.round(falta.min - falta.f)} min`, why: "Está no seu plano de hoje e ainda falta.", btn: "Estudar", act: `FT19.estudar(${jsq(falta.id)})` });
+    } else out.push({ ic: "🧠", t: "Crie seu Plano de Aprovação", why: "Em 1 minuto o app monta sua semana pelo seu nível e pela data da prova.", btn: "Criar", act: "FT19.abrirPlanoForm()" });
+    const fracos = [];
+    Object.values(dominio(60)).forEach(m => Object.values(m.cont).forEach(c => { if (c.t >= MIN_AMOSTRA) fracos.push({ m: m.m, c: c.c, p: c.ok / c.t, t: c.t }); }));
+    const pior = fracos.filter(x => x.p < .6).sort((a, b) => a.p - b.p)[0];
+    if (pior) out.push({ ic: "🎯", t: `Treine ${pior.c} (${pior.m})`, why: `Seu acerto está em ${Math.round(pior.p * 100)}% em ${pior.t} questões — é seu ponto mais fraco agora.`, btn: "Treinar", act: `FT18.treinar(${jsq(pior.m)}, ${jsq(pior.c)})` });
+    if (!fracos.length) out.push({ ic: "📝", t: "Resolva 10 questões no Banco", why: "Com mais respostas o app consegue mostrar seus pontos fortes e fracos.", btn: "Banco", act: "App.switchTab('banco')" });
+    return out;
+  }
+  function cardProximo() {
+    const home = $("tab-inicio"); if (!home) return;
+    let box = $("ft19Prox");
+    if (!box) { box = document.createElement("div"); box.id = "ft19Prox"; box.className = "card ft19-prox"; const ref = $("ft18Home"); if (ref) ref.after(box); else home.prepend(box); }
+    const ps = passos().filter(x => !/Termine o simulado|erro/.test(x.t)).slice(0, 3); // simulado e revisões já aparecem nos cards do v18
+    box.innerHTML = `<div class="card-header"><span class="card-title">👣 Seu próximo passo</span></div>` + ps.map(x => `<div class="ft19-passo"><span class="ic">${x.ic}</span><div><b>${esc(x.t)}</b><div class="muted-sm">${esc(x.why)}</div></div><button class="btn btn-sm btn-primary" onclick='${x.act.replace(/'/g, "&#39;")}'>${esc(x.btn)}</button></div>`).join("");
+    const dow = new Date().getDay();
+    if ((dow === 0 || dow === 1) && itens(7).length) box.insertAdjacentHTML("beforeend", `<div class="ft19-passo"><span class="ic">📈</span><div><b>Seu relatório da semana está pronto</b></div><button class="btn btn-sm" onclick="App.switchTab('estatisticas')">Ver</button></div>`);
+  }
+
+  /* ================= 3) DESEMPENHO: Domínio, Prontidão, Relatório ================= */
+  const cor = p => p >= .7 ? "var(--success)" : p >= .5 ? "var(--warning)" : "var(--danger)";
+  function htmlDominio() {
+    const dom = Object.values(dominio(90)).sort((a, b) => b.t - a.t);
+    if (!dom.length) return `<div class="empty-state">Resolva questões no Banco ou em simulados para montar seu mapa.</div>`;
+    return dom.map(m => {
+      const pm = m.ok / m.t, conts = Object.values(m.cont).sort((a, b) => (a.t >= MIN_AMOSTRA ? a.ok / a.t : 2) - (b.t >= MIN_AMOSTRA ? b.ok / b.t : 2));
+      return `<details class="ft19-mat"><summary><b>${esc(m.m)}</b><span class="muted-sm">${m.t} questões</span>${m.t >= MIN_AMOSTRA ? `<span class="ft19-pill" style="color:${cor(pm)}">${Math.round(pm * 100)}%</span>` : `<span class="ft19-pill muted-sm">poucos dados</span>`}</summary>
+        ${conts.map(c => { const ok = c.t >= MIN_AMOSTRA, p = c.ok / c.t; return `<div class="ft19-cont"><span>${esc(c.c)} <span class="muted-sm">(${c.t})</span></span>${ok ? `<div class="ft18-bar"><i style="width:${Math.round(p * 100)}%;background:${cor(p)}"></i></div><b style="color:${cor(p)}">${Math.round(p * 100)}%</b>` : `<span class="muted-sm" style="grid-column:span 2">faça ${MIN_AMOSTRA - c.t} para medir</span>`}<button class="btn btn-sm" onclick='FT18.treinar(${jsq(m.m)}, ${jsq(c.c)})'>Treinar</button></div>`; }).join("")}</details>`;
+    }).join("") + `<p class="muted-sm" style="margin-top:6px;">Percentual só aparece com ${MIN_AMOSTRA}+ questões no conteúdo, para não mostrar número enganoso.</p>`;
+  }
+  function prontidao() {
+    const it = itens(30), n = it.length, acc = n ? it.reduce((a, x) => a + nota(x), 0) / n : 0;
+    const p = plano(), mats = subs().filter(s => !/reda/i.test(s.name));
+    const porMat = {}; it.forEach(x => porMat[norm(x.m)] = (porMat[norm(x.m)] || 0) + 1);
+    const cobertas = mats.filter(s => (porMat[norm(s.name)] || 0) >= 10).length, cob = mats.length ? cobertas / mats.length : 0;
+    const dias14 = new Set(((App.db && App.db.sessions) || []).filter(s => s.start >= Date.now() - 14 * DIA).map(s => s.date)).size, reg = Math.min(1, dias14 / 12);
+    const due = (window.MG && MG.srsDue) ? MG.srsDue().length : 0, rev = 1 - Math.min(1, due / 20);
+    const sims = loadJ("mg_v10_hist", []).filter(h => !h.avulso && h.at >= Date.now() - 30 * DIA).length, sim = Math.min(1, sims / 4);
+    const fatores = [
+      { n: "Acerto nas questões (30 dias)", v: acc, w: .4, info: n ? `${Math.round(acc * 100)}% em ${n} questões` : "sem questões ainda" },
+      { n: "Matérias treinadas", v: cob, w: .2, info: `${cobertas} de ${mats.length} com 10+ questões` },
+      { n: "Regularidade", v: reg, w: .2, info: `estudou em ${dias14} dos últimos 14 dias` },
+      { n: "Revisões em dia", v: rev, w: .1, info: due ? `${due} pendentes` : "nenhuma pendente" },
+      { n: "Simulados completos", v: sim, w: .1, info: `${sims} no último mês (ideal: 4)` }
+    ];
+    const indice = Math.round(fatores.reduce((a, f) => a + f.v * f.w, 0) * 100);
+    const confianca = n >= 150 ? "boa" : n >= 50 ? "média" : "baixa";
+    const pior = fatores.slice().sort((a, b) => (a.v - 1) * a.w - (b.v - 1) * b.w)[0];
+    return { indice, fatores, confianca, n, pior, dRest: diasAteProva(p) };
+  }
+  function htmlProntidao() {
+    const r = prontidao();
+    return `<div class="ft19-ring" style="--v:${r.indice}"><b>${r.indice}</b><span>de 100</span></div>
+      <p class="muted-sm" style="text-align:center;">Confiança do índice: <b>${r.confianca}</b> (${r.n} questões no último mês)${r.dRest !== null && r.dRest >= 0 ? ` • ${r.dRest} dias até a prova` : ""}</p>
+      ${r.fatores.map(f => `<div class="ft19-fator"><span>${esc(f.n)}<span class="muted-sm"> — ${esc(f.info)}</span></span><div class="ft18-bar"><i style="width:${Math.round(f.v * 100)}%;background:${cor(f.v)}"></i></div></div>`).join("")}
+      <p style="margin-top:8px;"><b>Para subir mais rápido:</b> melhore “${esc(r.pior.n)}” (${esc(r.pior.info)}).</p>
+      <p class="muted-sm">É um indicador da sua preparação com base nos seus próprios dados — não é chance de aprovação nem garantia de resultado.</p>`;
+  }
+  function semana(ini, fim) {
+    const ses = ((App.db && App.db.sessions) || []).filter(s => s.start >= ini && s.start < fim);
+    const it = []; loadJ("mg_v10_hist", []).forEach(h => { if (h.at >= ini && h.at < fim && Array.isArray(h.itens)) h.itens.forEach(x => it.push(x)); });
+    const porSub = {}; ses.forEach(s => porSub[s.subjectId] = (porSub[s.subjectId] || 0) + s.durMs);
+    const porMat = {}; it.forEach(x => { porMat[x.m] = porMat[x.m] || { t: 0, ok: 0 }; porMat[x.m].t++; porMat[x.m].ok += nota(x); });
+    return { h: ses.reduce((a, s) => a + s.durMs, 0) / 3600000, q: it.length, acc: it.length ? it.reduce((a, x) => a + nota(x), 0) / it.length : null, porSub, porMat, dias: new Set(ses.map(s => s.date)).size };
+  }
+  function htmlRelatorio() {
+    const agora = Date.now(), a = semana(agora - 7 * DIA, agora), b = semana(agora - 14 * DIA, agora - 7 * DIA);
+    const delta = (x, y, suf = "") => y ? `<span class="muted-sm">${x >= y ? "▲" : "▼"} ${Math.abs(Math.round((x - y) * 10) / 10)}${suf} vs semana anterior</span>` : "";
+    const mats = Object.entries(a.porMat).filter(([, v]) => v.t >= 5).map(([m, v]) => ({ m, p: v.ok / v.t, t: v.t })).sort((x, y) => x.p - y.p);
+    const topSub = Object.entries(a.porSub).sort((x, y) => y[1] - x[1])[0];
+    const dicas = [];
+    if (mats.length && mats[0].p < .6) dicas.push(`Priorize ${mats[0].m}: ${Math.round(mats[0].p * 100)}% de acerto.`);
+    if (a.dias < 5) dicas.push(`Tente estudar em pelo menos 5 dias (foram ${a.dias}).`);
+    if (a.q < 50) dicas.push(`Meta da próxima semana: ${Math.max(50, a.q + 20)} questões.`);
+    if (!dicas.length) dicas.push("Semana consistente! Mantenha o ritmo e faça um simulado completo.");
+    return `<div class="ft19-kpis">
+        <div><b>${a.h.toFixed(1).replace(".", ",")}h</b><span>estudadas</span>${delta(a.h, b.h, "h")}</div>
+        <div><b>${a.q}</b><span>questões</span>${delta(a.q, b.q)}</div>
+        <div><b>${a.acc === null ? "—" : Math.round(a.acc * 100) + "%"}</b><span>de acerto</span>${a.acc !== null && b.acc !== null ? delta(a.acc * 100, b.acc * 100, " p.p.") : ""}</div>
+      </div>
+      ${topSub ? `<p class="muted-sm">Mais estudada: ${esc(nomeSub(topSub[0]))} (${(topSub[1] / 3600000).toFixed(1).replace(".", ",")}h). ${mats.length ? `Melhor acerto: ${esc(mats[mats.length - 1].m)} (${Math.round(mats[mats.length - 1].p * 100)}%).` : ""}</p>` : ""}
+      <b>Para a próxima semana:</b><ul class="ft19-ul">${dicas.map(d => `<li>${esc(d)}</li>`).join("")}</ul>`;
+  }
+  function renderDesempenho() {
+    const tab = $("tab-estatisticas"); if (!tab) return;
+    const old = $("ft18Fracos"); if (old) old.remove();
+    let box = $("ft19Desemp");
+    if (!box) { box = document.createElement("div"); box.id = "ft19Desemp"; const first = tab.querySelector(".card"); if (first) first.after(box); else tab.prepend(box); }
+    box.innerHTML = `<div class="ft19-grid">
+      <div class="card"><div class="card-header"><span class="card-title">📈 Índice de Prontidão</span></div>${htmlProntidao()}</div>
+      <div class="card"><div class="card-header"><span class="card-title">🗞 Relatório da semana</span></div>${htmlRelatorio()}</div></div>
+      <div class="card"><div class="card-header"><span class="card-title">🎯 Mapa de Domínio (90 dias)</span></div>${htmlDominio()}</div>`;
+  }
+
+  /* ================= 4) MENU AGRUPADO NO CELULAR ================= */
+  const GRUPOS = [
+    { id: "painel", ic: "🏠", nome: "Painel", tabs: ["inicio", "plano", "metas", "tarefas", "timeline"] },
+    { id: "aprender", ic: "📖", nome: "Aprender", tabs: ["estudar", "banco", "assinantes", "flashcards", "bizuario", "atlas"] },
+    { id: "prep", ic: "⚔️", nome: "Preparação", tabs: ["simulados"] },
+    { id: "desemp", ic: "📊", nome: "Desempenho", tabs: ["estatisticas"] },
+    { id: "comun", ic: "👥", nome: "Comunidade", tabs: ["salas"] },
+    { id: "mais", ic: "☰", nome: "Mais", tabs: [] }
+  ];
+  const grupoDe = tab => (GRUPOS.find(g => g.tabs.includes(tab)) || GRUPOS[5]).id;
+  function navBtns() { return [...document.querySelectorAll("nav.sidebar .nav-btn[data-tab]")].filter(b => b.style.display !== "none"); }
+  function abrirGrupo(gid) {
+    const g = GRUPOS.find(x => x.id === gid);
+    let bts = navBtns().filter(b => grupoDe(b.dataset.tab) === gid);
+    if (gid !== "mais" && bts.length === 1) return App.switchTab(bts[0].dataset.tab);
+    const ordem = t => { const i = g.tabs.indexOf(t); return i < 0 ? 99 : i; };
+    bts = bts.sort((a, b) => ordem(a.dataset.tab) - ordem(b.dataset.tab));
+    const conta = document.querySelector("nav.sidebar .vip-account-btn");
+    UI.openModal(`<h3 style="margin-bottom:10px;">${g.ic} ${g.nome}</h3><div class="ft19-sheet">${bts.map(b => `<button type="button" class="ft19-sheet-btn" data-t="${esc(b.dataset.tab)}">${b.innerHTML}</button>`).join("")}${gid === "mais" && conta ? `<button type="button" class="ft19-sheet-btn" data-conta="1">👤 <span>Minha conta</span></button>` : ""}</div>`);
+    document.querySelectorAll(".ft19-sheet-btn").forEach(x => x.onclick = () => { UI.closeModal(); if (x.dataset.conta) conta.click(); else App.switchTab(x.dataset.t); });
+  }
+  function marcarGrupo() { const g = grupoDe(App.tab); document.querySelectorAll(".ft19-gbtn").forEach(b => b.classList.toggle("active", b.dataset.g === g)); }
+  function montarMenu() {
+    const nav = document.querySelector("nav.sidebar"); if (!nav || $("ft19GNav")) return;
+    const bar = document.createElement("div"); bar.id = "ft19GNav";
+    bar.innerHTML = GRUPOS.map(g => `<button type="button" class="ft19-gbtn" data-g="${g.id}" aria-label="${g.nome}">${g.ic}<span>${g.nome}</span></button>`).join("");
+    nav.appendChild(bar);
+    bar.querySelectorAll(".ft19-gbtn").forEach(b => b.onclick = () => abrirGrupo(b.dataset.g));
+    document.body.classList.add("ft19-gnav"); marcarGrupo();
+  }
+
+  /* ================= ABA PLANO + ESTILO + INIT ================= */
+  function mountPlanoTab() {
+    if ($("tab-plano")) return;
+    const after = document.querySelector('.nav-btn[data-tab="inicio"]');
+    if (after) { const b = document.createElement("button"); b.className = "nav-btn"; b.dataset.tab = "plano"; b.setAttribute("aria-label", "Plano"); b.innerHTML = `🧠 <span>Meu Plano</span>`; after.after(b); b.addEventListener("click", () => App.switchTab("plano")); }
+    const sec = document.createElement("section"); sec.id = "tab-plano"; sec.className = "tab-panel"; sec.setAttribute("aria-label", "Plano"); sec.innerHTML = `<div id="ft19PlanoRoot"></div>`;
+    ($("tab-inicio"))?.after(sec);
+  }
+  function css() {
+    if ($("ft19Css")) return;
+    const st = document.createElement("style"); st.id = "ft19Css";
+    st.textContent = `
+      .ft19-hero h2 { margin-bottom:8px; } .ft19-hero p { margin-bottom:12px; }
+      .ft19-kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:6px 0 10px; }
+      .ft19-kpis > div { background:var(--surface-2, color-mix(in srgb, var(--primary) 6%, var(--surface))); border-radius:12px; padding:10px; text-align:center; display:flex; flex-direction:column; gap:2px; }
+      .ft19-kpis b { font-size:1.35rem; } .ft19-kpis span { font-size:.75rem; color:var(--text-muted); }
+      .ft19-hoje, .ft19-passo { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--border); }
+      .ft19-hoje > span:first-child, .ft19-passo > div { flex:1; min-width:0; }
+      .ft19-hoje.ok { opacity:.6; } .ft19-hoje b { color:var(--success); }
+      .ft19-passo .ic { font-size:1.4rem; }
+      .ft19-semana { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:6px; }
+      .ft19-dia { display:flex; flex-direction:column; gap:4px; padding:6px; border:1px solid var(--border); border-radius:10px; min-width:0; }
+      .ft19-dia.hoje { border-color:var(--primary); box-shadow:0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent); }
+      .ft19-bl { font-size:.68rem; background:color-mix(in srgb, var(--primary) 10%, var(--surface)); border-radius:6px; padding:3px 4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .ft19-bl.rev { background:color-mix(in srgb, var(--success) 14%, var(--surface)); } .ft19-bl.sim { background:color-mix(in srgb, var(--warning) 18%, var(--surface)); }
+      @media (max-width:700px) { .ft19-semana { grid-template-columns:1fr; } .ft19-dia { flex-direction:row; flex-wrap:wrap; align-items:center; } .ft19-dia b { width:36px; } }
+      .ft19-why { padding:6px 0; border-top:1px solid var(--border); }
+      .ft19-niveis { display:grid; gap:6px; max-height:38vh; overflow:auto; }
+      .ft19-nv { display:flex; align-items:center; justify-content:space-between; gap:8px; } .ft19-nv select { width:auto; }
+      .ft19-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; } .ft19-grid .card { margin:0 0 16px; }
+      .ft19-ring { --v:0; width:120px; height:120px; margin:6px auto; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+        background: radial-gradient(closest-side, var(--surface) 78%, transparent 79% 100%), conic-gradient(var(--primary) calc(var(--v) * 1%), var(--border) 0); }
+      .ft19-ring b { font-size:1.8rem; line-height:1; } .ft19-ring span { font-size:.72rem; color:var(--text-muted); }
+      .ft19-fator { display:grid; grid-template-columns:1fr 90px; gap:8px; align-items:center; padding:5px 0; font-size:.86rem; }
+      .ft19-mat { border-top:1px solid var(--border); padding:8px 0; } .ft19-mat summary { display:flex; gap:10px; align-items:center; cursor:pointer; }
+      .ft19-mat summary b { flex:1; } .ft19-pill { font-weight:800; }
+      .ft19-cont { display:grid; grid-template-columns:1fr 80px 44px auto; gap:8px; align-items:center; padding:6px 0 6px 12px; font-size:.86rem; }
+      @media (max-width:520px) { .ft19-cont { grid-template-columns:1fr 60px 40px; } .ft19-cont .btn { grid-column:1 / -1; } }
+      .ft19-ul { margin:4px 0 0 18px; }
+      #ft19GNav { display:none; }
+      .ft19-sheet { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; }
+      .ft19-sheet-btn { display:flex; align-items:center; gap:8px; padding:14px 12px; border:1px solid var(--border); border-radius:14px; background:var(--surface); color:inherit; font-size:1rem; cursor:pointer; text-align:left; min-height:52px; }
+      @media (max-width: 859px) {
+        body.ft19-gnav nav.sidebar > .nav-btn, body.ft19-gnav nav.sidebar > .vip-account-btn, body.ft19-gnav nav.sidebar > .brand-box { display:none !important; }
+        body.ft19-gnav #ft19GNav { display:flex; width:100%; justify-content:space-around; gap:2px; }
+        .ft19-gbtn { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; background:none; border:0; color:inherit; font-size:1.25rem; padding:6px 2px; border-radius:12px; min-height:52px; cursor:pointer; }
+        .ft19-gbtn span { font-size:.62rem; white-space:nowrap; }
+        .ft19-gbtn.active { background:var(--brand-grad, var(--primary)); color:#fff; }
+      }`;
+    document.head.appendChild(st);
+  }
+  function init() {
+    if (!window.App || !App.renderHome || !window.MG || !window.FT18 || !document.querySelector('.nav-btn[data-tab="banco"]')) return setTimeout(init, 300);
+    css(); mountPlanoTab();
+    if (!App._ft19) {
+      const rt = App.renderTab.bind(App); App.renderTab = function (tab) { if (tab === "plano") return renderPlano(); return rt(tab); };
+      const rh = App.renderHome.bind(App); App.renderHome = function () { const r = rh(); try { cardProximo(); } catch (e) { console.warn(e); } return r; };
+      const rs = App.renderStats.bind(App); App.renderStats = function () { const r = rs(); try { renderDesempenho(); } catch (e) { console.warn(e); } return r; };
+      const sw = App.switchTab.bind(App); App.switchTab = function (t) { const r = sw(t); try { marcarGrupo(); } catch (e) {} return r; };
+      App._ft19 = true;
+    }
+    setTimeout(montarMenu, 400);
+    try { cardProximo(); if (App.tab === "estatisticas") renderDesempenho(); if (App.tab === "plano" || location.hash === "#plano") App.switchTab("plano"); } catch (e) {}
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 1300)); else setTimeout(init, 1300);
+
+  return { abrirPlanoForm, renderPlano, estudar, revisar, passos, prontidao, dominio, renderDesempenho, abrirGrupo, montarSemana };
+})();
+window.FT19 = FT19;
+</script>
+
 </body>
 </html>

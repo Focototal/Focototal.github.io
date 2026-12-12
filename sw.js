@@ -1,5 +1,5 @@
 /* Foco Total — Service Worker (app instalável e offline) */
-const CACHE = "foco-total-v18-1";
+const CACHE = "foco-total-v19-1";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
