@@ -1,0 +1,17 @@
+{
+  "name": "Foco Total!",
+  "short_name": "Foco Total",
+  "description": "Cronômetro, flashcards, simulados com IA e salas de estudo com amigos.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#06050a",
+  "theme_color": "#06050a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
