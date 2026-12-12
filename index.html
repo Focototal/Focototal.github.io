@@ -8272,7 +8272,8 @@ const VipCloud = (() => {
       mgPdfPending: readRaw("mg_v10_pdf_pending") || [],
       mgBizu: readRaw("ft13_bizuario") || [],
       ftPlano: readRaw("ft19_plano"),
-      ftDesafios: readRaw("ft20_desafios")
+      ftDesafios: readRaw("ft20_desafios"),
+      ftVest: readRaw("ft23_vest")
     };
   }
 
@@ -8401,7 +8402,7 @@ const VipCloud = (() => {
     out.mgSeen = [...new Set([...(L.mgSeen || []), ...(R.mgSeen || [])])].slice(-6000);
     out.mgExam = L.mgExam || R.mgExam || null;
     const novo = (a, b) => (!a ? b || null : !b ? a : ((Number(b.atualizadoEm) || 0) > (Number(a.atualizadoEm) || 0) ? b : a));
-    out.ftPlano = novo(L.ftPlano, R.ftPlano); out.ftDesafios = novo(L.ftDesafios, R.ftDesafios);
+    out.ftPlano = novo(L.ftPlano, R.ftPlano); out.ftDesafios = novo(L.ftDesafios, R.ftDesafios); out.ftVest = novo(L.ftVest, R.ftVest);
     return out;
   }
   const strip = p => JSON.stringify({ ...p, updatedAt: 0, v: 0, dev: "" });
@@ -8415,7 +8416,7 @@ const VipCloud = (() => {
       const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
       set("mg_v9_error_notebook", m.mgErrors); set("mg_v10_hist", m.mgHist); set("mg_v10_revisar", m.mgRevisar);
       set("mg_v10_bank_seen", m.mgSeen); set("mg_v10_pdf_pending", m.mgPdfPending); set("ft13_bizuario", m.mgBizu || []);
-      if (m.ftPlano) set("ft19_plano", m.ftPlano); if (m.ftDesafios) set("ft20_desafios", m.ftDesafios);
+      if (m.ftPlano) set("ft19_plano", m.ftPlano); if (m.ftDesafios) set("ft20_desafios", m.ftDesafios); if (m.ftVest) set("ft23_vest", m.ftVest);
       if (window.FT13 && FT13.onBizu) try { FT13.onBizu(); } catch (e) {}
       if (m.mgExam && !local.mgExam) set("mg_v9_exam_state", m.mgExam);
       if (window.MG && MG.reloadFromStorage) MG.reloadFromStorage();
@@ -10099,7 +10100,7 @@ Responda APENAS com: [{"transcricao":"${attach ? "texto transcrito" : ""}","tema
       ${r.paragrafo_reescrito ? `<h${forPrint ? 2 : 4} style="margin-top:12px;">🔁 Parágrafo reescrito</h${forPrint ? 2 : 4}><div class="${forPrint ? "box" : "ft11-trecho"}">${esc(r.paragrafo_reescrito)}</div>` : ""}
       ${r.comentario_geral ? `<h${forPrint ? 2 : 4} style="margin-top:12px;">🧭 Comentário geral</h${forPrint ? 2 : 4}><p>${esc(r.comentario_geral)}</p>` : ""}`;
   }
-  function showRed(i) { const h = redList()[i], o = $("ftRedOut"); if (!h || !o) return; o.innerHTML = `<div class="ft11-red-result">${redHtml(h, false)}<div style="margin-top:10px;"><button class="btn btn-sm" onclick="FT11.imprimirRedacao(${i})">🖨️ Imprimir correção</button></div></div>`; o.scrollIntoView({ behavior: "smooth" }); }
+  function showRed(i) { const h = redList()[i], o = $("ftRedOut"); if (!h || !o) return; if (window.FT23 && FT23.labView(h)) return; o.innerHTML = `<div class="ft11-red-result">${redHtml(h, false)}<div style="margin-top:10px;"><button class="btn btn-sm" onclick="FT11.imprimirRedacao(${i})">🖨️ Imprimir correção</button></div></div>`; o.scrollIntoView({ behavior: "smooth" }); }
   function verRedacao(i) { showRed(i); }
   function imprimirRedacao(i) { const h = redList()[i]; if (!h) return; printDoc(`Correção de redação • ${RED_BANCAS[h.banca]?.label || ""} • ${new Date(h.at).toLocaleDateString("pt-BR")}`, `<div class="box"><b>Tema:</b> ${esc(h.tema || "—")}</div>${h.texto ? `<h2>Texto</h2><div class="box" style="white-space:pre-wrap">${esc(h.texto)}</div>` : ""}${redHtml(h, true)}`); }
   function apagarRedacao(i) { const l = redList(); l.splice(i, 1); save("mg_v10_redacoes", l); renderRedacao(); }
@@ -10464,6 +10465,13 @@ const FT12 = (() => {
   function sel(key, label, opts, all = "Todas") {
     return `<div class="field" style="margin:0;"><label>${label}</label><select onchange="FT12.setF('${key}', this.value)"><option value="">${all}</option>${opts.map(([v, n, lab]) => `<option value="${esc(v)}" ${F[key] === v ? "selected" : ""}>${esc(lab || v)} (${n})</option>`).join("")}</select></div>`;
   }
+  const CHIP_LBL = { banca: "Banca", ano: "Ano", materia: "Matéria", conteudo: "Conteúdo", nivel: "Nível", tipo: "Formato", origem: "Tipo", status: "Situação", q: "Busca" };
+  const ST_LBL = { nova: "Nunca fiz", errei: "Só as que errei", fav: "Favoritas", vip: "Só de Assinantes" };
+  function chipsHtml() {
+    const ativos = Object.entries(F).filter(([, v]) => v);
+    if (!ativos.length) return "";
+    return `<div class="ft12-chips">${ativos.map(([k, v]) => `<span>${esc(CHIP_LBL[k] || k)}: ${esc(k === "status" ? (ST_LBL[v] || v) : k === "nivel" ? (NV[v] || v) : v)} <button type="button" aria-label="Remover filtro" onclick="FT12.setF('${k}', '')">✕</button></span>`).join("")}</div>`;
+  }
   function filtersHtml() {
     const total = (meta || []).length, count = (meta || []).filter(r => match(r)).length;
     const nv = facet("nivel", r => r.nivel).map(([v, n]) => [v, n, NV[v] || v]);
@@ -10484,6 +10492,7 @@ const FT12 = (() => {
         ${sel("status", "Situação", st, "Todas")}
         <div class="field" style="margin:0;"><label>Buscar palavra</label><input type="search" value="${esc(F.q)}" placeholder="Palavra do enunciado ou assunto" onchange="FT12.setF('q', this.value)"></div>
       </div>
+      ${chipsHtml()}
       <div class="ft12-actions">
         <button type="button" class="btn btn-primary" onclick="FT12.verQuestoes()">🔎 Ver questões (${count.toLocaleString("pt-BR")})</button>
         <label class="ft12-shuffle"><input type="checkbox" ${shuffle ? "checked" : ""} onchange="FT12.setShuffle(this.checked)"> 🔀 Embaralhar</label>
@@ -12571,8 +12580,8 @@ const FT19 = (() => {
 
   /* ================= 4) MENU AGRUPADO NO CELULAR ================= */
   const GRUPOS = [
-    { id: "painel", ic: "🏠", nome: "Painel", tabs: ["inicio", "plano", "metas", "tarefas", "timeline"] },
-    { id: "aprender", ic: "📖", nome: "Aprender", tabs: ["estudar", "banco", "assinantes", "flashcards", "bizuario", "atlas"] },
+    { id: "painel", ic: "🏠", nome: "Painel", tabs: ["inicio", "plano", "metas", "vestibulares", "tarefas", "timeline"] },
+    { id: "aprender", ic: "📖", nome: "Aprender", tabs: ["estudar", "banco", "assinantes", "revisoes", "flashcards", "bizuario", "atlas"] },
     { id: "prep", ic: "⚔️", nome: "Preparação", tabs: ["simulados"] },
     { id: "desemp", ic: "📊", nome: "Desempenho", tabs: ["estatisticas"] },
     { id: "comun", ic: "👥", nome: "Comunidade", tabs: ["salas"] },
@@ -12592,7 +12601,7 @@ const FT19 = (() => {
   }
   // Aprender e Mais aparecem como botões individuais (pedido do Lucca); os outros grupos abrem a janela
   const INDIVIDUAIS = ["aprender", "mais"];
-  const CURTO = { estudar: "Estudar", banco: "Banco", assinantes: "Assinantes", flashcards: "Flashcards", bizuario: "Bizuário", atlas: "Atlas", musica: "Música", config: "Config", admin: "Admin" };
+  const CURTO = { revisoes: "Revisões", estudar: "Estudar", banco: "Banco", assinantes: "Assinantes", flashcards: "Flashcards", bizuario: "Bizuário", atlas: "Atlas", musica: "Música", config: "Config", admin: "Admin" };
   function itensBarra() {
     const out = [];
     GRUPOS.forEach(g => {
@@ -13242,6 +13251,309 @@ const FT22 = (() => {
   return { renderDash, renderPerf, addTask, pomo };
 })();
 window.FT22 = FT22;
+</script>
+
+<style id="ft-v23-css">
+/* ===== FOCO TOTAL v23 — Revisões, Calendário de vestibulares, Diagnóstico, Laboratório de Redação, offline e limite de IA ===== */
+.ft23-seg { display:inline-flex; background: color-mix(in srgb, var(--primary) 8%, var(--surface)); border-radius:999px; padding:4px; gap:2px; margin-bottom:12px; }
+.ft23-seg button { border:0; background:none; color:inherit; padding:8px 16px; border-radius:999px; font-weight:700; font-size:.84rem; cursor:pointer; }
+.ft23-seg button.on { background: var(--ft21-grad, var(--primary)); color:#fff; box-shadow:0 6px 14px -8px #6d28d9; }
+.ft23-sec { display:flex; align-items:center; justify-content:space-between; margin:14px 0 6px; } .ft23-sec h3 { font-size:1.15rem; letter-spacing:-.02em; } .ft23-sec h3 small { font-size:.85rem; color:var(--text-muted); }
+.ft23-rev { display:grid; grid-template-columns: 1fr auto; gap:6px 10px; align-items:center; background:var(--surface); border-radius:16px; padding:12px 14px; margin-bottom:8px; border-left:5px solid var(--c, #7c3aed); box-shadow: var(--ft21-shadow); }
+.ft23-rev b { font-size:.9rem; } .ft23-rev .q { grid-column: 1 / -1; font-size:.78rem; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ft23-steps { display:flex; gap:6px; } .ft23-steps span { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:.7rem; font-weight:800; background: color-mix(in srgb, var(--text-muted) 25%, transparent); color:#fff; }
+.ft23-steps span.on { background:#4f46e5; } .ft23-steps span.ok { background:#10b981; }
+.ft23-rev .r { text-align:right; font-size:.74rem; color:var(--text-muted); } .ft23-rev .r b { display:block; font-size:.78rem; color:var(--text); } .ft23-rev .late { color:#e11d48 !important; }
+.ft23-cal { display:grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap:4px; }
+.ft23-cal .h { text-align:center; font-size:.7rem; font-weight:800; color:var(--text-muted); padding:4px 0; }
+.ft23-cal .d { min-height:74px; border-radius:12px; background: color-mix(in srgb, var(--primary) 4%, var(--surface)); padding:4px; font-size:.7rem; display:flex; flex-direction:column; gap:2px; overflow:hidden; }
+.ft23-cal .d.out { opacity:.35; } .ft23-cal .d.hj { outline:2px solid var(--primary); }
+.ft23-cal .ev { border-radius:6px; padding:2px 4px; color:#fff; font-weight:700; font-size:.62rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+@media (max-width:600px) { .ft23-cal .d { min-height:48px; } .ft23-cal .ev { font-size:0; padding:0; height:6px; } }
+.ft23-ves { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap:6px; }
+.ft23-ves label { display:flex; gap:6px; align-items:center; padding:8px 10px; border:1px solid var(--ft21-line, var(--border)); border-radius:12px; font-size:.82rem; cursor:pointer; }
+.ft23-evl { display:grid; grid-template-columns: 6px 1fr auto; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--ft21-line, var(--border)); }
+.ft23-evl i { height:100%; min-height:34px; border-radius:4px; }
+.ft23-arena { background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 35%, #bbf7d0 60%, var(--surface) 61%); border-radius:22px; padding:16px; position:relative; overflow:hidden; grid-column: span 12; }
+.ft23-arena h3 { color:#fff; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.25); font-size:1.05rem; }
+.ft23-arena .grid { display:grid; grid-template-columns: 1fr 1.1fr 1fr; gap:10px; align-items:center; margin-top:10px; }
+.ft23-dom { background:var(--surface); border-radius:14px; padding:8px 10px; border:2px solid var(--c); margin-bottom:8px; font-size:.78rem; }
+.ft23-dom b { display:block; font-size:1.05rem; color:var(--c); } .ft23-dom small { color:var(--text-muted); cursor:pointer; }
+.ft23-fan { text-align:center; } .ft23-fan svg { width:100%; max-width:280px; } .ft23-fan .tot { font-size:.75rem; color:var(--text-muted); } .ft23-fan .tot b { display:block; font-size:1.7rem; color:var(--text); }
+@media (max-width:700px) { .ft23-arena .grid { grid-template-columns: 1fr 1fr; } .ft23-fan { grid-column: 1 / -1; order:-1; } }
+.ft12-chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 2px; } .ft12-chips span { display:inline-flex; align-items:center; gap:6px; background:#10b981; color:#fff; border-radius:999px; padding:4px 6px 4px 12px; font-size:.74rem; font-weight:700; }
+.ft12-chips button { border:0; background:rgba(255,255,255,.25); color:#fff; width:18px; height:18px; border-radius:50%; cursor:pointer; font-size:.7rem; line-height:1; }
+.ft12-filters { gap:10px !important; } .ft12-actions .btn-primary { margin-left:auto; order:9; }
+.ft23-lab { display:grid; grid-template-columns: 1.1fr 1fr .8fr; gap:12px; margin-top:12px; }
+@media (max-width:900px) { .ft23-lab { grid-template-columns: 1fr; } }
+.ft23-lab > div { background:var(--surface); border:1px solid var(--ft21-line, var(--border)); border-radius:18px; padding:14px; min-width:0; }
+.ft23-lab h4 { font-size:.9rem; margin-bottom:8px; display:flex; justify-content:space-between; }
+.ft23-txt { font-size:.84rem; line-height:1.6; white-space:pre-wrap; max-height:520px; overflow:auto; } .ft23-txt mark { background:#fde68a; border-radius:4px; padding:0 2px; cursor:help; }
+.ft23-fb { font-size:.82rem; margin-bottom:10px; } .ft23-fb b { display:block; margin-bottom:4px; } .ft23-fb li { margin:0 0 4px 16px; }
+.ft23-crit { margin-bottom:10px; font-size:.78rem; } .ft23-crit div { display:flex; justify-content:space-between; font-weight:700; }
+.ft23-nota { font-size:2rem; font-weight:900; letter-spacing:-.03em; } .ft23-nota small { font-size:.9rem; color:var(--text-muted); }
+.ft23-temas { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap:8px; margin:10px 0; }
+.ft23-temas button { text-align:left; border:1px solid var(--ft21-line, var(--border)); background:var(--surface); color:inherit; border-radius:14px; padding:10px 12px; font-size:.8rem; cursor:pointer; }
+.ft23-temas button b { display:block; font-size:.7rem; color:var(--primary); margin-bottom:2px; }
+#ftSyncPill.pend { background:#fef3c7 !important; color:#92400e !important; }
+</style>
+<script id="ft-v23-js">
+const FT23 = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const toast = (m, t) => { if (window.UI) UI.toast(m, t); };
+  const loadJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } };
+  const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const DIA = 86400000, hoje = () => Utils.todayStr();
+  const nota = x => typeof x.nota === "number" ? x.nota : (x.ok ? 1 : 0);
+  const CORES = ["#7c3aed", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#14b8a6", "#6366f1"];
+  const corDe = s => CORES[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % CORES.length];
+
+  /* ============ 1) OFFLINE: fila de envios + aviso de pendências ============ */
+  const FILA = "ft23_fila";
+  function enfileirar(item) { const f = loadJ(FILA, []); f.push({ ...item, at: Date.now() }); saveJ(FILA, f.slice(-200)); marcarPill(); }
+  async function esvaziar() {
+    if (!navigator.onLine || !window.FT || !FT.cloudReady || !FT.cloudReady()) return;
+    const f = loadJ(FILA, []); if (!f.length) return;
+    const resto = [];
+    for (const it of f) { try { await FT.rest(it.path, { method: "POST", body: it.body, prefer: "return=minimal" }); } catch (e) { if (!/duplicate|23505/.test(e.message)) resto.push(it); } }
+    saveJ(FILA, resto); if (f.length > resto.length) toast(`☁️ ${f.length - resto.length} envio(s) feitos offline foram sincronizados.`); marcarPill();
+  }
+  function pendencias() {
+    let n = loadJ(FILA, []).length;
+    try { const m = JSON.parse(localStorage.getItem("foco_total_vip_sync_meta_v1") || "{}"); if ((m.localMod || 0) > (m.lastSync || 0)) n++; } catch (e) {}
+    return n;
+  }
+  function marcarPill() {
+    const el = $("ftSyncPill"); if (!el) return;
+    const n = loadJ(FILA, []).length;
+    if (!navigator.onLine) { el.textContent = `⚪ Offline — tudo salvo no aparelho${n ? ` • ${n} envio(s) na fila` : ""}. Sincroniza quando a internet voltar.`; el.classList.add("pend"); }
+    else el.classList.toggle("pend", n > 0);
+  }
+  function instalarOffline() {
+    window.addEventListener("online", () => setTimeout(esvaziar, 1500));
+    window.addEventListener("offline", () => setTimeout(marcarPill, 300));
+    setInterval(() => { esvaziar(); marcarPill(); }, 45000);
+    new MutationObserver(() => { if (!navigator.onLine) marcarPill(); }).observe(document.body, { childList: true });
+    // reportar erro funciona sem internet: entra na fila
+    if (window.FT && FT.rest && !FT._ft23) {
+      const orig = FT.rest.bind(FT);
+      FT.rest = async (path, opts = {}) => {
+        const fila = opts.method === "POST" && /^ft_reports/.test(path);
+        if (fila && !navigator.onLine) { enfileirar({ path, body: opts.body }); return null; }
+        try { return await orig(path, opts); }
+        catch (e) { if (fila && /fetch|network|Failed/i.test(e.message)) { enfileirar({ path, body: opts.body }); return null; } throw e; }
+      };
+      FT._ft23 = true;
+    }
+    esvaziar();
+  }
+
+  /* ============ 2) LIMITE DE USO DA IA (por dia, por aparelho/conta) ============ */
+  const IA_K = "ft23_ia", IA_LIM = "ft23_ia_lim";
+  function iaUso() { const u = loadJ(IA_K, { dia: "", n: 0 }); return u.dia === hoje() ? u : { dia: hoje(), n: 0 }; }
+  function iaLimite() { return Number(loadJ(IA_LIM, 60)) || 60; }
+  function instalarLimiteIA() {
+    if (window._ft23fetch) return; window._ft23fetch = true;
+    const of = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      if (/generativelanguage\.googleapis\.com\/.*:generateContent|functions\/v1\/corrigir-discursiva/.test(url)) {
+        const u = iaUso(), lim = iaLimite();
+        if (u.n >= lim) return Promise.reject(new Error(`Limite diário de IA atingido (${lim} pedidos hoje). Volta amanhã ou ajuste em Configurações.`));
+        u.n++; saveJ(IA_K, u);
+      }
+      return of(input, init);
+    };
+  }
+  function cardIA() {
+    const tab = $("tab-config"); if (!tab) return;
+    let box = $("ft23IA"); if (!box) { box = document.createElement("div"); box.id = "ft23IA"; box.className = "card"; const f = $("ft18Fonte"); if (f) f.after(box); else tab.prepend(box); }
+    const u = iaUso(), lim = iaLimite(), p = Math.min(1, u.n / lim);
+    box.innerHTML = `<div class="card-header"><span class="card-title">🤖 Uso da IA hoje</span><span class="muted-sm">${u.n} de ${lim} pedidos</span></div>
+      <div class="ft18-bar"><i style="width:${Math.round(p * 100)}%;background:${p > .85 ? "var(--danger)" : "var(--primary)"}"></i></div>
+      <p class="muted-sm" style="margin:8px 0;">Cada correção, explicação ou geração com IA conta 1 pedido. O limite protege sua chave de gastos inesperados e zera todo dia.</p>
+      <div style="display:flex; gap:8px; align-items:center;"><label class="muted-sm">Limite diário</label><input type="number" min="5" max="1000" step="5" value="${lim}" style="width:100px" onchange="FT23.setLimite(this.value)"></div>`;
+  }
+  function setLimite(v) { saveJ(IA_LIM, Math.max(5, Math.min(1000, Number(v) || 60))); cardIA(); toast("Limite de IA atualizado."); }
+
+  /* ============ 3) CENTRAL DE REVISÕES ============ */
+  let revAba = "pend";
+  function renderRevisoes() {
+    const root = $("ft23RevRoot"); if (!root) return;
+    const errs = (MG.errors() || []).filter(e => e.q || e.enunciado || e.texto), agora = Date.now();
+    const iniHoje = new Date(); iniHoje.setHours(0, 0, 0, 0);
+    const info = e => { const s = e.srs || { step: 0, hits: 0, due: (e.at || agora) + DIA }; return { e, s, due: s.due || agora }; };
+    const L = errs.map(info);
+    const pend = L.filter(x => !x.s.done && x.due <= agora), hojeL = pend.filter(x => x.due >= iniHoje.getTime()), atras = pend.filter(x => x.due < iniHoje.getTime());
+    const agend = L.filter(x => !x.s.done && x.due > agora).sort((a, b) => a.due - b.due), feitas = L.filter(x => x.s.done);
+    const card = x => {
+      const q = x.e.q || {}, m = q.materia || x.e.materia || "Questão", step = x.s.step || 0, hits = x.s.hits || 0;
+      const dias = Math.ceil((x.due - agora) / DIA), late = x.due < iniHoje.getTime();
+      return `<div class="ft23-rev" style="--c:${corDe(m)}"><div><b>${esc(m)}</b> <span class="muted-sm">R${Math.min(3, hits + 1)}${x.e.reason ? " • " + esc(x.e.reason) : ""}</span></div>
+        <div class="r">${x.s.done ? "<b>✅ dominada</b>" : late ? `<b class="late">${new Date(x.due).toLocaleDateString("pt-BR")}</b>atrasada` : dias <= 0 ? "<b>hoje</b>" : `<b>em ${dias} dia${dias > 1 ? "s" : ""}</b>${new Date(x.due).toLocaleDateString("pt-BR")}`}</div>
+        <div class="ft23-steps">${[1, 3, 7].map((d, i) => `<span class="${x.s.done || i < hits ? "ok" : i === step && !x.s.done ? "on" : ""}">${d}</span>`).join("")}</div>
+        <div class="q">${esc(String(q.enunciado || x.e.enunciado || x.e.texto || "").replace(/\s+/g, " ").slice(0, 120))}</div></div>`;
+    };
+    root.innerHTML = `<div class="card"><div class="card-header"><span class="card-title">🔁 Central de Revisões</span><span class="muted-sm">erros voltam em 1, 3 e 7 dias</span></div>
+      <div class="ft23-seg">${[["pend", `Pendentes (${pend.length})`], ["agend", `Agendadas (${agend.length})`], ["feitas", `Concluídas (${feitas.length})`]].map(([k, l]) => `<button class="${revAba === k ? "on" : ""}" onclick="FT23.revAba('${k}')">${l}</button>`).join("")}</div>
+      ${revAba === "pend" ? (pend.length ? `<div class="ft23-sec"><h3>Hoje <small>(${hojeL.length})</small></h3><button class="btn btn-primary btn-sm" onclick="MG.refazerErros()">▶ Revisar todas</button></div>${hojeL.map(card).join("") || `<p class="muted-sm">Nada para hoje.</p>`}
+          ${atras.length ? `<div class="ft23-sec"><h3>Atrasadas <small>(${atras.length})</small></h3><button class="btn btn-sm" onclick="FT23.adiar()">Adiar para amanhã</button></div>${atras.map(card).join("")}` : ""}`
+          : `<div class="empty-state">🎉 Nenhuma revisão pendente. Quando você errar uma questão, ela aparece aqui no dia certo.</div>`)
+        : revAba === "agend" ? (agend.map(card).join("") || `<div class="empty-state">Nenhuma revisão agendada.</div>`)
+        : (feitas.slice(0, 60).map(card).join("") || `<div class="empty-state">Acerte uma questão 3 vezes seguidas na revisão para ela ficar dominada.</div>`)}
+      </div>`;
+  }
+  function revAbaSet(k) { revAba = k; renderRevisoes(); }
+  function adiar() {
+    const amanha = new Date(); amanha.setHours(0, 0, 0, 0); const t = amanha.getTime() + DIA + 8 * 3600000;
+    try { const l = JSON.parse(localStorage.getItem("mg_v9_error_notebook") || "null"); if (Array.isArray(l)) { const ini = amanha.getTime(); l.forEach(e => { if (e.srs && !e.srs.done && e.srs.due < ini) e.srs.due = t; }); localStorage.setItem("mg_v9_error_notebook", JSON.stringify(l)); MG.reloadFromStorage && MG.reloadFromStorage(); } } catch (e) {}
+    renderRevisoes(); toast("Atrasadas movidas para amanhã.");
+  }
+
+  /* ============ 4) CALENDÁRIO DE VESTIBULARES ============ */
+  const VEST = ["ENEM", "PAS / UnB", "Vestibular UnB", "UFG", "UEG", "UFU", "Fuvest", "Unicamp", "Unesp", "UERJ", "EsPCEx", "AFA", "EFOMM", "Escola Naval", "ITA", "IME", "Medicina — particulares", "Outro"];
+  const TIPOS = { insc: ["📝 Inscrição", "#0ea5e9"], prova: ["✏️ Prova", "#ef4444"], res: ["📣 Resultado", "#10b981"], outro: ["📌 Outro", "#a855f7"] };
+  let calMes = null;
+  const vst = () => loadJ("ft23_vest", { sel: [], ev: [], atualizadoEm: 0 });
+  const saveV = v => { v.atualizadoEm = Date.now(); saveJ("ft23_vest", v); if (window.VipCloud && VipCloud.schedulePush) VipCloud.schedulePush(); };
+  function renderVest() {
+    const root = $("ft23VestRoot"); if (!root) return;
+    const v = vst(), now = new Date(); if (!calMes) calMes = new Date(now.getFullYear(), now.getMonth(), 1);
+    const y = calMes.getFullYear(), m = calMes.getMonth(), first = new Date(y, m, 1).getDay(), ndias = new Date(y, m + 1, 0).getDate();
+    const evs = v.ev.filter(e => !v.sel.length || v.sel.includes(e.vest));
+    let cel = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map(d => `<div class="h">${d}</div>`).join("");
+    for (let i = 0; i < first; i++) cel += `<div class="d out"></div>`;
+    for (let d = 1; d <= ndias; d++) {
+      const ds = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      cel += `<div class="d ${ds === hoje() ? "hj" : ""}"><span>${d}</span>${evs.filter(e => e.data === ds).map(e => `<span class="ev" style="background:${TIPOS[e.tipo]?.[1] || "#7c3aed"}" title="${esc(e.vest + " — " + (TIPOS[e.tipo]?.[0] || "") + " " + (e.obs || ""))}" onclick="FT23.verEv('${e.id}')">${esc(e.vest)}</span>`).join("")}</div>`;
+    }
+    const prox = evs.filter(e => e.data >= hoje()).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 8);
+    root.innerHTML = `<div class="ft19-grid">
+      <div class="card"><div class="card-header"><span class="card-title">🎓 Vestibulares que vou prestar</span></div>
+        <div class="ft23-ves">${VEST.map(n => `<label><input type="checkbox" ${v.sel.includes(n) ? "checked" : ""} onchange="FT23.togVest('${esc(n)}', this.checked)"> ${esc(n)}</label>`).join("")}</div>
+        <p class="muted-sm" style="margin-top:8px;">O calendário mostra só os marcados. As datas oficiais mudam todo ano: confira sempre no edital e cadastre aqui.</p></div>
+      <div class="card"><div class="card-header"><span class="card-title">⏰ Próximas datas</span><button class="btn btn-primary btn-sm" onclick="FT23.novoEv()">+ Data</button></div>
+        ${prox.length ? prox.map(e => { const n = Utils.daysBetween(hoje(), e.data); return `<div class="ft23-evl"><i style="background:${TIPOS[e.tipo]?.[1]}"></i><div><b>${esc(e.vest)}</b> <span class="muted-sm">${esc(TIPOS[e.tipo]?.[0] || "")}${e.obs ? " • " + esc(e.obs) : ""}</span><div class="muted-sm">${new Date(e.data + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })}</div></div><b>${n === 0 ? "HOJE" : "D-" + n}</b></div>`; }).join("") : `<div class="empty-state">Nenhuma data cadastrada. Toque em “+ Data” e adicione inscrição, prova e resultado.</div>`}</div></div>
+      <div class="card"><div class="card-header"><button class="btn btn-sm" onclick="FT23.mes(-1)">‹</button><span class="card-title" style="text-transform:capitalize">${calMes.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</span><button class="btn btn-sm" onclick="FT23.mes(1)">›</button></div>
+        <div class="ft23-cal">${cel}</div>
+        <div class="hm-leg" style="margin-top:8px;">${Object.values(TIPOS).map(([l, c]) => `<span><i style="background:${c}"></i> ${l}</span>`).join("")}</div></div>`;
+  }
+  function togVest(n, on) { const v = vst(); v.sel = on ? [...new Set([...v.sel, n])] : v.sel.filter(x => x !== n); saveV(v); renderVest(); }
+  function mes(d) { calMes = new Date(calMes.getFullYear(), calMes.getMonth() + d, 1); renderVest(); }
+  function novoEv(ev) {
+    const v = vst(), e = ev || {};
+    UI.openModal(`<h3 style="margin-bottom:10px;">${ev ? "Editar" : "Nova"} data</h3>
+      <div class="field"><label>Vestibular</label><select id="f23V">${VEST.map(n => `<option ${(e.vest || v.sel[0]) === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+      <div class="field"><label>Tipo</label><select id="f23T">${Object.entries(TIPOS).map(([k, [l]]) => `<option value="${k}" ${e.tipo === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label>Data</label><input type="date" id="f23D" value="${esc(e.data || "")}"></div>
+      <div class="field"><label>Observação (local, horário, link)</label><input id="f23O" maxlength="120" value="${esc(e.obs || "")}"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><input type="checkbox" id="f23DD" ${e.dday ? "checked" : ""}> Mostrar como D-Day no Início</label>
+      <div class="modal-actions">${ev ? `<button class="btn btn-danger" onclick="FT23.delEv('${e.id}')">Excluir</button>` : ""}<button class="btn" onclick="UI.closeModal()">Cancelar</button><button class="btn btn-primary" id="f23S">Salvar</button></div>`);
+    $("f23S").onclick = () => {
+      const data = $("f23D").value; if (!data) return toast("Escolha a data.", "danger");
+      const novo = { id: e.id || Utils.uid(), vest: $("f23V").value, tipo: $("f23T").value, data, obs: $("f23O").value.trim(), dday: $("f23DD").checked };
+      const vv = vst(); vv.ev = vv.ev.filter(x => x.id !== novo.id).concat(novo); if (!vv.sel.includes(novo.vest)) vv.sel.push(novo.vest); saveV(vv);
+      if (novo.dday) { const t = `${novo.vest} — ${TIPOS[novo.tipo][0].replace(/^\S+\s/, "")}`; const db = App.db; const d0 = db.ddays.find(d => d.title === t); if (d0) d0.date = data; else db.ddays.push({ id: Utils.uid(), title: t, date: data }); Storage.set(db); }
+      UI.closeModal(); renderVest(); toast("📅 Data salva.");
+    };
+  }
+  function verEv(id) { const e = vst().ev.find(x => x.id === id); if (e) novoEv(e); }
+  function delEv(id) { const v = vst(); v.ev = v.ev.filter(x => x.id !== id); saveV(v); UI.closeModal(); renderVest(); }
+
+  /* ============ 5) DIAGNÓSTICO "ARENA" (Desempenho) ============ */
+  function arena() {
+    const perf = $("ft22Perf"); if (!perf) return;
+    const it = []; loadJ("mg_v10_hist", []).forEach(h => { if (h.at >= Date.now() - 90 * DIA && Array.isArray(h.itens)) h.itens.forEach(x => it.push(x)); });
+    const mats = {}; it.forEach(x => { const m = x.m || "Geral"; mats[m] = mats[m] || { t: 0, ok: 0, ass: {} }; mats[m].t++; mats[m].ok += nota(x); const a = String(x.a || "Geral").split(/\s*[:—–]\s*/)[0]; mats[m].ass[a] = mats[m].ass[a] || { t: 0, ok: 0 }; mats[m].ass[a].t++; mats[m].ass[a].ok += nota(x); });
+    const L = Object.entries(mats).filter(([, v]) => v.t >= 5).map(([m, v]) => ({ m, sc: Math.round(300 + 600 * v.ok / v.t), rec: Object.entries(v.ass).filter(([, a]) => a.t >= 2 && a.ok / a.t < .6).map(([a]) => a) })).sort((a, b) => b.sc - a.sc).slice(0, 6);
+    let box = $("ft23Arena");
+    if (!box) { box = document.createElement("div"); box.id = "ft23Arena"; box.className = "ft23-arena"; const k = perf.querySelector(".p-kpi"); if (k) k.after(box); else perf.prepend(box); }
+    if (L.length < 2) { box.innerHTML = `<h3>🏟️ Diagnóstico por área</h3><p style="text-align:center;margin-top:30px;" class="muted-sm">Resolva pelo menos 5 questões em 2 matérias para liberar seu diagnóstico.</p>`; return; }
+    const geral = Math.round(L.reduce((a, x) => a + x.sc, 0) / L.length);
+    const cols = ["#f97316", "#ec4899", "#10b981", "#3b82f6", "#a855f7", "#eab308"];
+    const n = L.length, raios = L.map((x, i) => { const ang = Math.PI * (0.15 + 0.7 * (n === 1 ? .5 : i / (n - 1))), r = 30 + (x.sc - 300) / 600 * 90; return { x: 150 - Math.cos(ang) * r, y: 150 - Math.sin(ang) * r, c: cols[i % 6] }; });
+    const svg = `<svg viewBox="0 0 300 160">${[40, 75, 110].map(r => `<path d="M${150 - r},150 A${r},${r} 0 0 1 ${150 + r},150" fill="none" stroke="currentColor" stroke-opacity=".12"/>`).join("")}
+      ${raios.map(p => `<path d="M150,150 L${p.x - 9},${p.y} L${p.x + 9},${p.y} Z" fill="${p.c}" opacity=".35"/><circle cx="${p.x}" cy="${p.y}" r="11" fill="#fff" stroke="${p.c}" stroke-width="3"/><text x="${p.x}" y="${p.y + 4}" font-size="11" text-anchor="middle" fill="${p.c}">★</text>`).join("")}</svg>`;
+    const dom = (x, i) => `<div class="ft23-dom" style="--c:${cols[i % 6]}">${esc(x.m)}<b>${x.sc}</b><small onclick='FT18.treinar(${JSON.stringify(x.m).replace(/'/g, "&#39;")}, ${JSON.stringify(x.rec[0] || "").replace(/'/g, "&#39;")})'>➜ ${x.rec.length} conteúdo${x.rec.length === 1 ? "" : "s"} recomendado${x.rec.length === 1 ? "" : "s"}${x.rec[0] ? ": " + esc(x.rec[0]) : ""}</small></div>`;
+    const esq = L.filter((_, i) => i % 2 === 0), dir = L.filter((_, i) => i % 2 === 1);
+    box.innerHTML = `<h3>🏟️ Seu diagnóstico está atualizado — veja suas recomendações</h3>
+      <div class="grid"><div>${esq.map(x => dom(x, L.indexOf(x))).join("")}</div>
+        <div class="ft23-fan">${svg}<div class="tot">nível geral<b>${geral}</b></div><button class="btn btn-primary btn-sm" onclick="App.switchTab('banco')">Treinar no Banco</button></div>
+        <div>${dir.map(x => dom(x, L.indexOf(x))).join("")}</div></div>
+      <p class="muted-sm" style="text-align:center;margin-top:6px;">Escala de 300 a 900 calculada pelo seu acerto nos últimos 90 dias (estimativa do app, não é nota oficial).</p>`;
+  }
+
+  /* ============ 6) LABORATÓRIO DE REDAÇÃO ============ */
+  const TEMAS = [
+    ["ENEM", "Os desafios para reduzir o desperdício de alimentos no Brasil"],
+    ["ENEM", "Caminhos para ampliar o acesso à saúde mental entre jovens brasileiros"],
+    ["ENEM", "O impacto das redes sociais na formação de opinião política"],
+    ["UnB / PAS", "Inteligência artificial e o futuro do trabalho: riscos e oportunidades"],
+    ["ENEM", "A persistência da evasão escolar no ensino médio brasileiro"],
+    ["Militar", "A importância da preservação da Amazônia para a soberania nacional"],
+    ["ENEM", "Desafios para a valorização dos idosos na sociedade brasileira"],
+    ["Geral", "O papel da ciência no combate à desinformação"]
+  ];
+  function semanaIdx() { const d = new Date(); return Math.floor((d - new Date(d.getFullYear(), 0, 1)) / (7 * DIA)); }
+  function labTemas() {
+    const panel = $("mgRedacaoPanel"); if (!panel || $("ft23Temas")) return;
+    const w = semanaIdx(), dest = TEMAS[w % TEMAS.length];
+    const c = document.createElement("div"); c.className = "card"; c.id = "ft23Temas";
+    c.innerHTML = `<div class="card-header"><span class="card-title">🧪 Laboratório de Redação</span><span class="muted-sm">tema da semana + temas para treinar</span></div>
+      <div class="ft22-w" style="background:linear-gradient(135deg,#6d28d9,#a855f7);color:#fff;border:0;"><small style="opacity:.8">TEMA DA SEMANA • ${esc(dest[0])}</small><div style="font-weight:800;font-size:1.05rem;margin:4px 0 8px;">${esc(dest[1])}</div><button class="btn btn-sm" style="background:#fff !important;color:#6d28d9 !important" onclick='FT23.usarTema(${JSON.stringify(dest[1]).replace(/'/g, "&#39;")})'>Escrever sobre este tema</button></div>
+      <div class="ft23-temas">${TEMAS.filter(t => t !== dest).map(t => `<button onclick='FT23.usarTema(${JSON.stringify(t[1]).replace(/'/g, "&#39;")})'><b>${esc(t[0])}</b>${esc(t[1])}</button>`).join("")}</div>
+      <p class="muted-sm">Temas de treino criados pelo Foco Total. Escreva abaixo (ou envie a foto) e toque em Corrigir: a correção abre em 3 colunas — seu texto com trechos marcados, feedback e notas por competência.</p>`;
+    panel.prepend(c);
+  }
+  function usarTema(t) { const i = $("ftRedTema"); if (i) { i.value = t; $("ftRedTexto")?.focus(); $("ftRedTexto")?.scrollIntoView({ behavior: "smooth", block: "center" }); } }
+  function labView(h) {
+    const o = $("ftRedOut"); if (!o || !h || !h.r) return false;
+    const r = h.r, texto = h.texto || r.transcricao || "";
+    let marcado = esc(texto);
+    (r.trechos || []).forEach(t => { const tr = esc(String(t.trecho || "").trim()); if (tr.length >= 6 && marcado.includes(tr)) marcado = marcado.replace(tr, `<mark title="${esc(t.problema + " → " + t.sugestao)}">${tr}</mark>`); });
+    const maxC = h.max / (r.criterios.length || 1), palavras = texto.trim() ? texto.trim().split(/\s+/).length : 0;
+    const lista = loadJ("mg_v10_redacoes", []), primeira = lista[lista.length - 1];
+    o.innerHTML = `<div class="ft23-lab">
+      <div><h4>📄 Seu texto <span class="muted-sm">${palavras} palavras</span></h4><div class="ft23-txt">${marcado || "<span class='muted-sm'>Texto não disponível.</span>"}</div></div>
+      <div><h4>💬 Feedback <span class="ft23-nota" style="font-size:1rem">${h.total}<small>/${h.max}</small></span></h4>
+        ${r.comentario_geral ? `<div class="ft23-fb"><b>🧭 Resumo</b>${esc(r.comentario_geral)}</div>` : ""}
+        ${r.pontos_fortes?.length ? `<div class="ft23-fb"><b style="color:#d97706">✨ Brilhou</b><ul>${r.pontos_fortes.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>` : ""}
+        ${r.trechos?.length ? `<div class="ft23-fb"><b style="color:#16a34a">🌱 Para crescer</b><ul>${r.trechos.map(t => `<li><i>“${esc(t.trecho)}”</i> — ${esc(t.problema)} <b style="display:inline">→</b> ${esc(t.sugestao)}</li>`).join("")}</ul></div>` : ""}
+        ${r.paragrafo_reescrito ? `<div class="ft23-fb"><b style="color:#7c3aed">🤔 Pense nisso — parágrafo reescrito</b>${esc(r.paragrafo_reescrito)}</div>` : ""}</div>
+      <div><h4>📊 Competências</h4>${r.criterios.map(c => `<div class="ft23-crit"><div><span>${esc(c.nome)}</span><span>${c.nota}/${Math.round(maxC)}</span></div><div class="ft18-bar"><i style="width:${Math.round((Number(c.nota) || 0) / maxC * 100)}%;background:#4f46e5"></i></div><span class="muted-sm">${esc(c.comentario || "")}</span></div>`).join("")}
+        ${primeira && lista.length > 1 ? `<div class="ft23-fb" style="margin-top:10px;"><b>📈 Primeira x esta</b>${primeira.total}/${primeira.max} → <b style="display:inline">${h.total}/${h.max}</b> (${h.total - primeira.total >= 0 ? "+" : ""}${Math.round((h.pct - primeira.pct) * 100)} p.p.)</div>` : ""}
+        <p class="muted-sm">Nota estimada pela IA — não é a nota oficial da banca.</p>
+        <button class="btn btn-sm" onclick="FT11.imprimirRedacao(${lista.indexOf(lista.find(x => x.at === h.at))})">🖨️ Imprimir</button></div></div>`;
+    return true;
+  }
+
+  /* ============ abas novas + init ============ */
+  function mountTab(id, ic, nome, after) {
+    if ($("tab-" + id)) return;
+    const ref = document.querySelector(`.nav-btn[data-tab="${after}"]`);
+    if (ref) { const b = document.createElement("button"); b.className = "nav-btn"; b.dataset.tab = id; b.setAttribute("aria-label", nome); b.innerHTML = `${ic} <span>${nome}</span>`; ref.after(b); b.addEventListener("click", () => App.switchTab(id)); }
+    const sec = document.createElement("section"); sec.id = "tab-" + id; sec.className = "tab-panel"; sec.setAttribute("aria-label", nome); sec.innerHTML = `<div id="ft23${id === "revisoes" ? "Rev" : "Vest"}Root"></div>`;
+    $("tab-inicio")?.parentElement.appendChild(sec);
+  }
+  function init() {
+    if (!window.App || !App._ft20 || !window.MG || !window.FT22) return setTimeout(init, 300);
+    instalarLimiteIA(); instalarOffline();
+    mountTab("revisoes", "🔁", "Revisões", "flashcards");
+    mountTab("vestibulares", "📅", "Vestibulares", "metas");
+    if (!App._ft23) {
+      const rt = App.renderTab.bind(App); App.renderTab = function (t) { if (t === "revisoes") return renderRevisoes(); if (t === "vestibulares") return renderVest(); return rt(t); };
+      const rs = App.renderStats.bind(App); App.renderStats = function () { const r = rs(); try { arena(); } catch (e) { console.warn(e); } return r; };
+      const rc = App.renderConfig.bind(App); App.renderConfig = function () { const r = rc(); try { cardIA(); } catch (e) {} return r; };
+      const sw = App.switchTab.bind(App); App.switchTab = function (t) { const r = sw(t); try { if (t === "simulados") setTimeout(labTemas, 300); } catch (e) {} return r; };
+      App._ft23 = true;
+    }
+    setInterval(() => { if ($("mgRedacaoPanel") && !$("ft23Temas")) labTemas(); }, 2000);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 2400)); else setTimeout(init, 2400);
+  return { revAba: revAbaSet, adiar, togVest, mes, novoEv, verEv, delEv, usarTema, labView, setLimite, esvaziar, pendencias, renderRevisoes, renderVest };
+})();
+window.FT23 = FT23;
 </script>
 
 </body>
