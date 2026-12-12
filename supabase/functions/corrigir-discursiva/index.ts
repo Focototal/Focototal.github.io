@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // Corrige questões discursivas (tipo "D") do ft_question_bank com o Gemini.
 // POST { question_id: uuid, respostas: { a: "...", b: "..." } }
 // -> { nota_total: 0..1, itens: [{ letra, nota, comentario }], comentario_geral, uso: { usado, limite } }
-// v23: limite diário por usuário (AI_LIMITE_DIA, padrão 20; admin sem limite) via public.ft_ai_consumir.
+// v25: limite diário por usuário definido SÓ no servidor (tabela ft_ai_config) via public.ft_ai_consumir() — o aluno não consegue mudar.
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -21,7 +21,6 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("GEMINI_API_KEY");
   if (!key) return json({ error: "GEMINI_API_KEY não configurada" }, 500);
   const model = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
-  const limite = Number(Deno.env.get("AI_LIMITE_DIA") ?? "20") || 20;
 
   let body: { question_id?: string; respostas?: Record<string, string> };
   try { body = await req.json(); } catch { return json({ error: "JSON inválido" }, 400); }
@@ -31,9 +30,9 @@ Deno.serve(async (req) => {
   const userSb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
   });
-  const { data: uso, error: usoErr } = await userSb.rpc("ft_ai_consumir", { p_limite: limite });
+  const { data: uso, error: usoErr } = await userSb.rpc("ft_ai_consumir");
   if (usoErr) return json({ error: "Não foi possível verificar o limite de IA", detalhe: usoErr.message }, 500);
-  if (!uso?.ok) return json({ error: uso?.motivo === "limite" ? `Limite diário de correções com IA atingido (${limite}). Tente amanhã.` : "Faça login para usar a correção com IA." }, 429);
+  if (!uso?.ok) return json({ error: uso?.motivo === "limite" ? `Limite diário de correções com IA atingido (${uso.limite}). Tente amanhã.` : uso?.motivo === "muito_rapido" ? `Aguarde ${uso.intervalo}s entre um pedido e outro.` : "Faça login para usar a correção com IA." }, 429);
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data, error } = await sb.from("ft_question_bank").select("question").eq("id", body.question_id).single();
