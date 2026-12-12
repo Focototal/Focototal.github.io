@@ -7363,6 +7363,7 @@ QUESTÃO EM ANÁLISE: ${JSON.stringify({ contexto: q.contexto || "", enunciado: 
     if (errCount > 0 && window.UI) UI.toast(`📒 ${errCount} erro(s) no Caderno de Erros. Diga por que errou e, se quiser, mande pro Anki ou pro Bizuário.`);
     if (exam.roomExam && window.FT11) FT11.roomProgress(exam, true);
     if (window.FT11) FT11.checkBadges();
+    if (window.FT20 && answered > 0) setTimeout(() => { try { FT20.relatorioSimulado({ exam, itens: itensAll, durMs, acertos, answered, total, errCount }); } catch (e) { console.warn(e); } }, 600);
   }
 
   /* v12: o card do erro ensina o CONCEITO (resumo da matéria), não repete a questão inteira */
@@ -8269,7 +8270,9 @@ const VipCloud = (() => {
       mgRevisar: readRaw("mg_v10_revisar") || [],
       mgSeen: readRaw("mg_v10_bank_seen") || [],
       mgPdfPending: readRaw("mg_v10_pdf_pending") || [],
-      mgBizu: readRaw("ft13_bizuario") || []
+      mgBizu: readRaw("ft13_bizuario") || [],
+      ftPlano: readRaw("ft19_plano"),
+      ftDesafios: readRaw("ft20_desafios")
     };
   }
 
@@ -8397,6 +8400,8 @@ const VipCloud = (() => {
     out.mgHist = out.mgHist.sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 300);
     out.mgSeen = [...new Set([...(L.mgSeen || []), ...(R.mgSeen || [])])].slice(-6000);
     out.mgExam = L.mgExam || R.mgExam || null;
+    const novo = (a, b) => (!a ? b || null : !b ? a : ((Number(b.atualizadoEm) || 0) > (Number(a.atualizadoEm) || 0) ? b : a));
+    out.ftPlano = novo(L.ftPlano, R.ftPlano); out.ftDesafios = novo(L.ftDesafios, R.ftDesafios);
     return out;
   }
   const strip = p => JSON.stringify({ ...p, updatedAt: 0, v: 0, dev: "" });
@@ -8410,6 +8415,7 @@ const VipCloud = (() => {
       const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
       set("mg_v9_error_notebook", m.mgErrors); set("mg_v10_hist", m.mgHist); set("mg_v10_revisar", m.mgRevisar);
       set("mg_v10_bank_seen", m.mgSeen); set("mg_v10_pdf_pending", m.mgPdfPending); set("ft13_bizuario", m.mgBizu || []);
+      if (m.ftPlano) set("ft19_plano", m.ftPlano); if (m.ftDesafios) set("ft20_desafios", m.ftDesafios);
       if (window.FT13 && FT13.onBizu) try { FT13.onBizu(); } catch (e) {}
       if (m.mgExam && !local.mgExam) set("mg_v9_exam_state", m.mgExam);
       if (window.MG && MG.reloadFromStorage) MG.reloadFromStorage();
@@ -12109,7 +12115,7 @@ const FT18 = (() => {
   function cardsInicio() {
     const home = $("tab-inicio"); if (!home) return;
     let box = $("ft18Home");
-    if (!box) { box = document.createElement("div"); box.id = "ft18Home"; home.prepend(box); }
+    if (!box) { box = document.createElement("div"); box.id = "ft18Home"; const hero = [...home.children].find(c => c.classList.contains("card") && !c.id); if (hero) hero.after(box); else home.prepend(box); }
     let html = "";
     try {
       const ex = MG.getExam();
@@ -12358,7 +12364,7 @@ const FT19 = (() => {
     $("f19Gerar").onclick = () => {
       const np = { prova: $("f19Prova").value, data: $("f19Data").value, horas: Math.max(0.5, Math.min(14, Number($("f19Horas").value) || 4)), dias: Number($("f19Dias").value) || 6, niveis: {}, criadoEm: p.criadoEm || Date.now(), atualizadoEm: Date.now() };
       document.querySelectorAll(".ft19-nv select").forEach(sel => { np.niveis[sel.dataset.sub] = Number(sel.value); });
-      saveJ("ft19_plano", np); aplicarNoApp(np); UI.closeModal();
+      saveJ("ft19_plano", np); aplicarNoApp(np); if (window.VipCloud && VipCloud.schedulePush) VipCloud.schedulePush(); UI.closeModal();
       toast("✅ Plano criado! Veja em 🧠 Plano."); App.switchTab("plano");
     };
   }
@@ -12584,14 +12590,41 @@ const FT19 = (() => {
     UI.openModal(`<h3 style="margin-bottom:10px;">${g.ic} ${g.nome}</h3><div class="ft19-sheet">${bts.map(b => `<button type="button" class="ft19-sheet-btn" data-t="${esc(b.dataset.tab)}">${b.innerHTML}</button>`).join("")}${gid === "mais" && conta ? `<button type="button" class="ft19-sheet-btn" data-conta="1">👤 <span>Minha conta</span></button>` : ""}</div>`);
     document.querySelectorAll(".ft19-sheet-btn").forEach(x => x.onclick = () => { UI.closeModal(); if (x.dataset.conta) conta.click(); else App.switchTab(x.dataset.t); });
   }
-  function marcarGrupo() { const g = grupoDe(App.tab); document.querySelectorAll(".ft19-gbtn").forEach(b => b.classList.toggle("active", b.dataset.g === g)); }
+  // Aprender e Mais aparecem como botões individuais (pedido do Lucca); os outros grupos abrem a janela
+  const INDIVIDUAIS = ["aprender", "mais"];
+  const CURTO = { estudar: "Estudar", banco: "Banco", assinantes: "Assinantes", flashcards: "Flashcards", bizuario: "Bizuário", atlas: "Atlas", musica: "Música", config: "Config", admin: "Admin" };
+  function itensBarra() {
+    const out = [];
+    GRUPOS.forEach(g => {
+      if (!INDIVIDUAIS.includes(g.id)) { out.push({ key: "g:" + g.id, ic: g.ic, nome: g.nome, g: g.id }); return; }
+      let bts = navBtns().filter(b => grupoDe(b.dataset.tab) === g.id);
+      const ordem = t => { const i = g.tabs.indexOf(t); return i < 0 ? 99 : i; };
+      bts.sort((a, b) => ordem(a.dataset.tab) - ordem(b.dataset.tab)).forEach(b => {
+        const t = b.dataset.tab, ic = (b.textContent.trim().split(/\s+/)[0]) || "•";
+        out.push({ key: "t:" + t, ic, nome: CURTO[t] || (b.querySelector("span") ? b.querySelector("span").textContent : t), t });
+      });
+      if (g.id === "mais" && document.querySelector("nav.sidebar .vip-account-btn")) out.push({ key: "conta", ic: "👤", nome: "Conta", conta: true });
+    });
+    return out;
+  }
+  let assinatura = "";
+  function desenharBarra() {
+    const bar = $("ft19GNav"); if (!bar) return;
+    const its = itensBarra(), sig = its.map(x => x.key).join(",");
+    if (sig !== assinatura) {
+      assinatura = sig;
+      bar.innerHTML = its.map(x => `<button type="button" class="ft19-gbtn" data-k="${esc(x.key)}" aria-label="${esc(x.nome)}">${esc(x.ic)}<span>${esc(x.nome)}</span></button>`).join("");
+      bar.querySelectorAll(".ft19-gbtn").forEach((b, i) => { const x = its[i]; b.onclick = () => { if (x.g) abrirGrupo(x.g); else if (x.conta) document.querySelector("nav.sidebar .vip-account-btn").click(); else App.switchTab(x.t); }; });
+    }
+    const g = grupoDe(App.tab);
+    bar.querySelectorAll(".ft19-gbtn").forEach(b => { const k = b.dataset.k; const on = k === "t:" + App.tab || (k === "g:" + g && !INDIVIDUAIS.includes(g)); b.classList.toggle("active", on); if (on) b.scrollIntoView({ inline: "nearest", block: "nearest" }); });
+  }
+  function marcarGrupo() { desenharBarra(); }
   function montarMenu() {
     const nav = document.querySelector("nav.sidebar"); if (!nav || $("ft19GNav")) return;
-    const bar = document.createElement("div"); bar.id = "ft19GNav";
-    bar.innerHTML = GRUPOS.map(g => `<button type="button" class="ft19-gbtn" data-g="${g.id}" aria-label="${g.nome}">${g.ic}<span>${g.nome}</span></button>`).join("");
-    nav.appendChild(bar);
-    bar.querySelectorAll(".ft19-gbtn").forEach(b => b.onclick = () => abrirGrupo(b.dataset.g));
-    document.body.classList.add("ft19-gnav"); marcarGrupo();
+    const bar = document.createElement("div"); bar.id = "ft19GNav"; nav.appendChild(bar);
+    document.body.classList.add("ft19-gnav"); desenharBarra();
+    setInterval(desenharBarra, 5000); // acompanha o botão Admin aparecer/sumir
   }
 
   /* ================= ABA PLANO + ESTILO + INIT ================= */
@@ -12638,8 +12671,8 @@ const FT19 = (() => {
       .ft19-sheet-btn { display:flex; align-items:center; gap:8px; padding:14px 12px; border:1px solid var(--border); border-radius:14px; background:var(--surface); color:inherit; font-size:1rem; cursor:pointer; text-align:left; min-height:52px; }
       @media (max-width: 859px) {
         body.ft19-gnav nav.sidebar > .nav-btn, body.ft19-gnav nav.sidebar > .vip-account-btn, body.ft19-gnav nav.sidebar > .brand-box { display:none !important; }
-        body.ft19-gnav #ft19GNav { display:flex; width:100%; justify-content:space-around; gap:2px; }
-        .ft19-gbtn { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; background:none; border:0; color:inherit; font-size:1.25rem; padding:6px 2px; border-radius:12px; min-height:52px; cursor:pointer; }
+        body.ft19-gnav #ft19GNav { display:flex; width:100%; gap:2px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; } body.ft19-gnav #ft19GNav::-webkit-scrollbar { display:none; }
+        .ft19-gbtn { flex:1 0 64px; display:flex; flex-direction:column; align-items:center; gap:2px; background:none; border:0; color:inherit; font-size:1.25rem; padding:6px 2px; border-radius:12px; min-height:52px; cursor:pointer; }
         .ft19-gbtn span { font-size:.62rem; white-space:nowrap; }
         .ft19-gbtn.active { background:var(--brand-grad, var(--primary)); color:#fff; }
       }`;
@@ -12663,6 +12696,149 @@ const FT19 = (() => {
   return { abrirPlanoForm, renderPlano, estudar, revisar, passos, prontidao, dominio, renderDesempenho, abrirGrupo, montarSemana };
 })();
 window.FT19 = FT19;
+</script>
+
+<script id="ft-v20-js">
+/* ==========================================================================
+   FOCO TOTAL v20 — Relatório pós-simulado e Desafios semanais.
+   Os desafios valorizam aprendizagem e constância (não horas a qualquer custo).
+   ========================================================================== */
+const FT20 = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const toast = (m, t) => { if (window.UI) UI.toast(m, t); };
+  const loadJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } };
+  const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} if (window.VipCloud && VipCloud.schedulePush) VipCloud.schedulePush(); };
+  const jsq = v => JSON.stringify(v).replace(/'/g, "&#39;");
+  const DIA = 86400000;
+  const cor = p => p >= .7 ? "var(--success)" : p >= .5 ? "var(--warning)" : "var(--danger)";
+  const fmtT = ms => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m} min`; };
+  const NV = { facil: "🟢 Fácil", medio: "🟡 Médio", dificil: "🔴 Difícil" };
+
+  /* ================= 1) RELATÓRIO PÓS-SIMULADO ================= */
+  function agrupa(lista, chave) {
+    const o = {}; lista.forEach(x => { const k = chave(x); o[k] = o[k] || { k, t: 0, ok: 0, br: 0 }; if (!x.r) o[k].br++; else { o[k].t++; if (x.ok) o[k].ok++; } }); return Object.values(o);
+  }
+  function relatorioSimulado({ exam, itens, durMs, acertos, answered, total, errCount }) {
+    const resp = itens.filter(x => x.r), pct = answered ? acertos / answered : 0;
+    const porMat = agrupa(itens, x => x.m).sort((a, b) => (a.t ? a.ok / a.t : 1) - (b.t ? b.ok / b.t : 1));
+    const porNv = agrupa(itens, x => x.n);
+    const porAss = agrupa(resp, x => x.m + " | " + String(x.a).split(/\s*[:—–]\s*/)[0]).filter(a => a.t >= 2).sort((a, b) => a.ok / a.t - b.ok / b.t);
+    const hist = loadJ("mg_v10_hist", []).filter(h => !h.avulso);
+    const atual = hist[0], ant = hist.slice(1).find(h => h.total >= 5);
+    const notaAtual = atual && atual.nota, pctAnt = ant ? ant.acertos / ant.total : null;
+    const tempoQ = answered ? durMs / answered : 0;
+    const dicas = [];
+    if (porAss[0] && porAss[0].ok / porAss[0].t < .6) dicas.push({ t: `Treinar ${porAss[0].k.split(" | ")[1]} (${porAss[0].k.split(" | ")[0]})`, act: `UI.closeModal(); FT18.treinar(${jsq(porAss[0].k.split(" | ")[0])}, ${jsq(porAss[0].k.split(" | ")[1])})` });
+    if (errCount) dicas.push({ t: `Entender os ${errCount} erros no Caderno de Erros (eles voltam em 1, 3 e 7 dias)`, act: "UI.closeModal(); MG.setMode('erros')" });
+    const brancos = total - answered;
+    if (brancos > 0) dicas.push({ t: `${brancos} em branco: treine o ritmo com simulados cronometrados`, act: "UI.closeModal()" });
+    const facErr = porNv.find(n => n.k === "facil" && n.t >= 3 && n.ok / n.t < .7);
+    if (facErr) dicas.push({ t: "Você errou fáceis: revise com calma e cuidado com pegadinhas antes de marcar", act: "UI.closeModal()" });
+    const r = { at: Date.now(), banca: exam.banca, pct, acertos, answered, total, durMs, nota: notaAtual || null };
+    const lista = loadJ("ft20_relatorios", []); lista.unshift(r); saveJ("ft20_relatorios", lista.slice(0, 30));
+    UI.openModal(`<h3 style="margin-bottom:4px;">📊 Relatório do simulado</h3><p class="muted-sm" style="margin-bottom:10px;">${esc(String(exam.banca || "").slice(0, 80))}</p>
+      <div class="ft19-kpis">
+        <div><b style="color:${cor(pct)}">${Math.round(pct * 100)}%</b><span>${acertos}/${answered} certas</span>${pctAnt !== null ? `<span class="muted-sm">${pct >= pctAnt ? "▲" : "▼"} ${Math.abs(Math.round((pct - pctAnt) * 100))} p.p. vs anterior</span>` : ""}</div>
+        <div><b>${notaAtual ? Math.round(notaAtual) : "—"}</b><span>nota estimada*</span></div>
+        <div><b>${fmtT(durMs)}</b><span>${tempoQ ? (tempoQ < 60000 ? Math.round(tempoQ / 1000) + " s/questão" : (Math.round(tempoQ / 6000) / 10).toString().replace(".", ",") + " min/questão") : ""}</span></div>
+      </div>
+      <b>Por matéria</b>
+      ${porMat.map(m => `<div class="ft20-row"><span>${esc(m.k)} <span class="muted-sm">${m.ok}/${m.t}${m.br ? ` • ${m.br} em branco` : ""}</span></span><div class="ft18-bar"><i style="width:${m.t ? Math.round(m.ok / m.t * 100) : 0}%;background:${cor(m.t ? m.ok / m.t : 0)}"></i></div></div>`).join("")}
+      ${porNv.length > 1 ? `<b style="display:block;margin-top:8px;">Por nível</b><div class="ft20-nv">${porNv.map(n => `<span>${NV[n.k] || esc(n.k)}: <b>${n.ok}/${n.t}</b></span>`).join("")}</div>` : ""}
+      ${porAss.length ? `<b style="display:block;margin-top:8px;">Assuntos mais fracos</b>${porAss.slice(0, 3).map(a => `<div class="muted-sm">• ${esc(a.k.replace(" | ", " — "))}: ${a.ok}/${a.t}</div>`).join("")}` : ""}
+      <b style="display:block;margin-top:10px;">O que fazer agora</b>
+      ${dicas.length ? dicas.map(d => `<button type="button" class="ft20-acao" onclick='${d.act.replace(/'/g, "&#39;")}'>➜ ${esc(d.t)}</button>`).join("") : `<p>Excelente! Mantenha o ritmo e tente um simulado mais difícil. 🚀</p>`}
+      <p class="muted-sm" style="margin-top:8px;">*A nota estimada é uma aproximação feita pelo app, não a nota oficial.</p>
+      <div class="modal-actions"><button class="btn btn-primary" onclick="UI.closeModal()">Fechar</button></div>`);
+    try { verificar(true); } catch (e) {}
+  }
+
+  /* ================= 2) DESAFIOS SEMANAIS ================= */
+  function inicioSemana(t = Date.now()) { const d = new Date(t); d.setHours(0, 0, 0, 0); const dw = (d.getDay() + 6) % 7; return d.getTime() - dw * DIA; } // segunda-feira
+  function dadosSemana(ini) {
+    const fim = ini + 7 * DIA, hist = loadJ("mg_v10_hist", []);
+    let q = 0, ok = 0; const porMat = {};
+    hist.forEach(h => { if (h.at >= ini && h.at < fim && Array.isArray(h.itens)) h.itens.forEach(x => { q++; const n = typeof x.nota === "number" ? x.nota : (x.ok ? 1 : 0); ok += n; porMat[x.m] = porMat[x.m] || { t: 0, ok: 0 }; porMat[x.m].t++; porMat[x.m].ok += n; }); });
+    const sims = hist.filter(h => !h.avulso && h.at >= ini && h.at < fim && (h.total || 0) >= 10).length;
+    const dias = new Set(((App.db && App.db.sessions) || []).filter(s => s.start >= ini && s.start < fim).map(s => s.date)).size;
+    const revs = ((window.MG && MG.errors) ? MG.errors() : []).filter(e => e.srs && e.srs.last && e.srs.at >= ini && e.srs.at < fim).length;
+    return { q, ok, porMat, sims, dias, revs };
+  }
+  function materiaFoco(ini) {
+    // matéria com menor acerto na semana anterior (mín. 10 questões)
+    const ant = dadosSemana(ini - 7 * DIA);
+    const l = Object.entries(ant.porMat).filter(([, v]) => v.t >= 10).map(([m, v]) => ({ m, p: v.ok / v.t })).sort((a, b) => a.p - b.p);
+    return l[0] || null;
+  }
+  function desafios() {
+    const ini = inicioSemana(), d = dadosSemana(ini), foco = materiaFoco(ini);
+    const lista = [
+      { id: "q100", ic: "📝", t: "Resolver 100 questões", v: d.q, m: 100 },
+      { id: "dias5", ic: "📅", t: "Estudar em 5 dias diferentes", v: d.dias, m: 5, obs: "Descansar 1 ou 2 dias faz parte." },
+      { id: "sim2", ic: "⚔️", t: "Fazer 2 simulados (10+ questões)", v: d.sims, m: 2 },
+      { id: "rev15", ic: "🔁", t: "Refazer 15 erros na revisão", v: d.revs, m: 15 }
+    ];
+    if (foco) {
+      const agora = d.porMat[foco.m], alvo = Math.min(1, foco.p + .1);
+      const atual = agora && agora.t >= 10 ? agora.ok / agora.t : null;
+      lista.push({ id: "melhora", ic: "📈", t: `Subir ${foco.m} de ${Math.round(foco.p * 100)}% para ${Math.round(alvo * 100)}%`, v: atual === null ? 0 : Math.round(atual * 100), m: Math.round(alvo * 100), suf: "%", obs: atual === null ? `Resolva 10+ questões de ${foco.m} nesta semana para medir.` : "" });
+    }
+    return { ini, lista };
+  }
+  function estado() { return loadJ("ft20_desafios", { semanas: {}, medalhas: 0, atualizadoEm: 0 }); }
+  function verificar(silencioso) {
+    const { ini, lista } = desafios(), st = estado(), k = String(ini);
+    st.semanas[k] = st.semanas[k] || [];
+    let novos = 0;
+    lista.forEach(x => { if (x.v >= x.m && !st.semanas[k].includes(x.id)) { st.semanas[k].push(x.id); novos++; toast(`🏆 Desafio concluído: ${x.ic} ${x.t}!`); } });
+    if (novos) {
+      st.medalhas = Object.values(st.semanas).reduce((a, l) => a + l.length, 0);
+      if (st.semanas[k].length >= lista.length && !st.semanas[k].includes("semana")) { st.semanas[k].push("semana"); toast("🥇 Semana perfeita! Todos os desafios concluídos."); }
+      st.atualizadoEm = Date.now();
+      const chaves = Object.keys(st.semanas).sort().slice(-26); st.semanas = Object.fromEntries(chaves.map(c => [c, st.semanas[c]]));
+      saveJ("ft20_desafios", st);
+      try { App.db.profile.coins += novos * 10; Storage.set(App.db); App.renderBadge && App.renderBadge(); } catch (e) {}
+    }
+    return st;
+  }
+  function sequenciaSemanas(st) {
+    let n = 0, ini = inicioSemana() - 7 * DIA;
+    while ((st.semanas[String(ini)] || []).length >= 3) { n++; ini -= 7 * DIA; }
+    return n;
+  }
+  function cardDesafios() {
+    const home = $("tab-inicio"); if (!home) return;
+    let box = $("ft20Desaf");
+    if (!box) { box = document.createElement("div"); box.id = "ft20Desaf"; box.className = "card"; const ref = $("ft19Prox") || $("ft18Home"); if (ref) ref.after(box); else home.prepend(box); }
+    const st = verificar(true), { ini, lista } = desafios(), feitos = st.semanas[String(ini)] || [];
+    const fimTxt = Math.ceil((ini + 7 * DIA - Date.now()) / DIA), seq = sequenciaSemanas(st);
+    box.innerHTML = `<div class="card-header"><span class="card-title">🏆 Desafios da semana</span><span class="muted-sm">${feitos.filter(x => x !== "semana").length}/${lista.length} • termina em ${fimTxt} dia${fimTxt > 1 ? "s" : ""}</span></div>
+      ${lista.map(x => { const ok = feitos.includes(x.id), p = Math.min(1, x.v / x.m); return `<div class="ft20-des ${ok ? "ok" : ""}"><span class="ic">${ok ? "✅" : x.ic}</span><div><b>${esc(x.t)}</b>${x.obs ? `<div class="muted-sm">${esc(x.obs)}</div>` : ""}<div class="ft18-bar"><i style="width:${Math.round(p * 100)}%;background:${ok ? "var(--success)" : "var(--primary)"}"></i></div></div><span class="muted-sm">${Math.min(x.v, x.m)}${x.suf || ""}/${x.m}${x.suf || ""}</span></div>`; }).join("")}
+      <p class="muted-sm" style="margin-top:6px;">🏅 ${st.medalhas || 0} desafios concluídos no total${seq ? ` • 🔥 ${seq} semana${seq > 1 ? "s" : ""} seguida${seq > 1 ? "s" : ""} com 3+ desafios` : ""} • cada desafio vale 🪙 10.</p>`;
+  }
+
+  function css() {
+    if ($("ft20Css")) return;
+    const st = document.createElement("style"); st.id = "ft20Css";
+    st.textContent = `
+      .ft20-row { display:grid; grid-template-columns:1fr 90px; gap:8px; align-items:center; padding:4px 0; font-size:.88rem; }
+      .ft20-nv { display:flex; flex-wrap:wrap; gap:10px; font-size:.88rem; }
+      .ft20-acao { display:block; width:100%; text-align:left; margin-top:6px; padding:10px 12px; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:inherit; cursor:pointer; font-size:.92rem; }
+      .ft20-des { display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--border); }
+      .ft20-des .ic { font-size:1.3rem; } .ft20-des .ft18-bar { margin-top:4px; } .ft20-des.ok b { text-decoration: line-through; opacity:.7; }`;
+    document.head.appendChild(st);
+  }
+  function init() {
+    if (!window.App || !window.MG || !window.FT19 || !App._ft19) return setTimeout(init, 300);
+    css();
+    if (!App._ft20) { const rh = App.renderHome.bind(App); App.renderHome = function () { const r = rh(); try { cardDesafios(); } catch (e) { console.warn(e); } return r; }; App._ft20 = true; }
+    try { cardDesafios(); } catch (e) {}
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 1600)); else setTimeout(init, 1600);
+  return { relatorioSimulado, desafios, verificar, cardDesafios, inicioSemana };
+})();
+window.FT20 = FT20;
 </script>
 
 </body>

@@ -24,7 +24,7 @@ async def main():
         })""")
         await b.close()
         print("abas:", abas); print("checks:", checks)
-        falhas = erros + ([] if checks["grupos"] == 6 else ["menu agrupado ausente"]) + ([] if checks["plano"] else ["aba Plano ausente"]) + (["Criar questão voltou"] if checks["criarq"] else [])
+        falhas = erros + ([] if checks["grupos"] >= 10 else ["menu agrupado ausente"]) + ([] if checks["plano"] else ["aba Plano ausente"]) + (["Criar questão voltou"] if checks["criarq"] else [])
         if falhas: print("FALHOU:", falhas); sys.exit(1)
         print("OK — nenhum erro.")
 
