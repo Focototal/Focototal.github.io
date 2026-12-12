@@ -8832,7 +8832,7 @@ const VipAdmin = (() => {
       }
 
       if (!profile) {
-        const initialStatus = appConfig.require_approval ? "pending" : "approved"; // v25: o servidor decide (gatilho ft_perfil_novo)
+        const initialStatus = "approved"; // regra do Lucca: cadastro feito entra direto no Free; VIP só o admin coloca
         await fetch(`${BASE_URL}/rest/v1/vip_profiles`, {
           method: "POST",
           headers: { ...hdrs(tok.access_token), "Prefer": "return=minimal" },
@@ -8862,7 +8862,6 @@ const VipAdmin = (() => {
       if (profile.status === "blocked") {
         showAccessBlock("🚫", "Acesso Suspenso", "Sua conta foi bloqueada pelo administrador. Entre em contato com o suporte.");
       } else if (profile.status === "pending") {
-        if (appConfig.require_approval) { showAccessBlock("⏳", "Aguardando aprovação", "Sua conta foi criada e está aguardando a liberação do administrador."); return; }
         // aprovação automática ligada no servidor: libera no plano Free (o gatilho do banco confere a regra)
         try { await fetch(`${BASE_URL}/rest/v1/vip_profiles?email=eq.${encodeURIComponent(email)}`, { method: "PATCH", headers: { ...hdrs(tok.access_token), "Prefer": "return=minimal" }, body: JSON.stringify({ status: "approved" }) }); } catch (e) {}
         hideAccessBlock();
