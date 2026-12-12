@@ -2178,7 +2178,7 @@ window.addEventListener("hashchange", function () { if (/(^|[#&])(access_token|e
  <div class="card">
  <div class="card-header"><span class="card-title">🏆 Minha Liga (Ranking Semanal Local)</span></div>
  <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;">
- Aviso: este app funciona 100% offline sem servidor; o ranking da liga funciona por <strong>troca manual de códigos</strong> com amigos.
+ O app funciona offline e sincroniza com a sua conta quando há internet. Esta liga local funciona por <strong>troca manual de códigos</strong> com amigos (o ranking online fica em Salas).
  </p>
  <div class="field">
  <label>Código do meu perfil (copie e envie para amigos)</label>
@@ -7426,8 +7426,8 @@ QUESTÃO EM ANÁLISE: ${JSON.stringify({ contexto: q.contexto || "", enunciado: 
     return true;
   }
 
-  /* v14: revisão espaçada dos erros — a questão volta em 1, 7 e 30 dias; acertou 2x seguidas → dominada */
-  const SRS_DAYS = [1, 7, 30];
+  /* v14: revisão espaçada dos erros — a questão volta em 1, 3 e 7 dias; acertou 3x seguidas → dominada */
+  const SRS_DAYS = [1, 3, 7];
   function qSnap(q) {
     if (!q || !q.enunciado) return null;
     const img = String(q.imagem || ""); 
@@ -7448,7 +7448,7 @@ QUESTÃO EM ANÁLISE: ${JSON.stringify({ contexto: q.contexto || "", enunciado: 
     const s0 = e.srs || { step: 0, hits: 0 };
     let step = s0.step || 0, hits = s0.hits || 0;
     if (ok) { hits++; step = Math.min(SRS_DAYS.length - 1, step + 1); } else { hits = 0; step = 0; }
-    e.srs = { step, hits, due: Date.now() + SRS_DAYS[ok ? step : 0] * 86400000, at: Date.now(), done: hits >= 2, last: ok ? "acertou" : "errou" };
+    e.srs = { step, hits, due: Date.now() + SRS_DAYS[ok ? step : 0] * 86400000, at: Date.now(), done: hits >= 3, last: ok ? "acertou" : "errou" };
     saveJson(KEYS.errors, errorNotebook);
   }
   function refazerErros(limit = 20) {
@@ -7834,7 +7834,7 @@ ${ex.length ? `\nPara você entender onde eu erro, aqui está ${ex.length > 1 ? 
 
     const dueN = srsDue().length;
     box.innerHTML = `
-      <div class="mg-partial" style="margin:0 0 12px;">🔁 <b>Revisão espaçada:</b> ${dueN ? `${dueN} erro(s) para refazer hoje.` : "nenhum erro para refazer hoje. 🎉"} Cada erro volta em 1, 7 e 30 dias — acertou 2x seguidas, está dominado.
+      <div class="mg-partial" style="margin:0 0 12px;">🔁 <b>Revisão espaçada:</b> ${dueN ? `${dueN} erro(s) para refazer hoje.` : "nenhum erro para refazer hoje. 🎉"} Cada erro volta em 1, 3 e 7 dias — acertou 3x seguidas, está dominado.
         ${dueN ? `<button type="button" class="btn btn-primary btn-sm" onclick="MG.refazerErros()">Refazer agora</button>` : ""}</div>
       <div class="grid-4" style="margin-bottom:10px;">
         <div class="stat-tile"><div class="stat-label">FILTRAR POR NÍVEL</div>
@@ -9157,11 +9157,12 @@ const VipAdmin = (() => {
         <button type="button" class="pill-btn ${subTab === "banco" ? "active" : ""}" onclick="VipAdmin.setSubTab('banco')">📦 Banco de questões</button>
         <button type="button" class="pill-btn ${subTab === "oficial" ? "active" : ""}" onclick="VipAdmin.setSubTab('oficial')">🏆 Simulados Inéditos</button>
         <button type="button" class="pill-btn ${subTab === "vendas" ? "active" : ""}" onclick="VipAdmin.setSubTab('vendas')">💰 Página de vendas</button>
+        <button type="button" class="pill-btn ${subTab === "amigos" ? "active" : ""}" onclick="VipAdmin.setSubTab('amigos')">👑 Assinantes (amigos)</button>
       </div>
 
-      ${["reports", "falhas", "banco", "oficial", "vendas"].includes(subTab) ? `<div id="ftAdminExtra" class="card"><div class="empty-state">Carregando…</div></div>` : bodyHtml}
+      ${["reports", "falhas", "banco", "oficial", "vendas", "amigos"].includes(subTab) ? `<div id="ftAdminExtra" class="card"><div class="empty-state">Carregando…</div></div>` : bodyHtml}
     `;
-    if (["reports", "falhas", "banco", "oficial", "vendas"].includes(subTab) && window.FT) FT.adminRender(subTab);
+    if (["reports", "falhas", "banco", "oficial", "vendas", "amigos"].includes(subTab) && window.FT) FT.adminRender(subTab);
   }
 
   function init() {
@@ -9913,6 +9914,7 @@ const FT = (() => {
       if (kind === "banco") return await renderBankAdmin(box);
       if (kind === "oficial") return window.FT11 ? await FT11.adminOficial(box) : null;
       if (kind === "vendas") return window.FT14 ? await FT14.adminVendas(box) : null;
+      if (kind === "amigos") return window.FT18 ? await FT18.adminAmigos(box) : null;
       if (kind === "reports") {
         const rows = await rest("ft_reports?select=*&order=created_at.desc&limit=100");
         box.innerHTML = `<div class="card-header"><span class="card-title">🚩 Questões reportadas (${rows.filter(r => r.status === "aberto").length} abertas)</span></div>
@@ -10413,12 +10415,15 @@ const FT12 = (() => {
 
   /* ================= 📚 BANCO DE QUESTÕES ================= */
   let meta = null, metaAt = 0, metaErr = "";
-  const F = { banca: "", materia: "", conteudo: "", nivel: "", tipo: "", origem: "", status: "", q: "" };
+  const F = { banca: "", ano: "", materia: "", conteudo: "", nivel: "", tipo: "", origem: "", status: "", q: "" };
   const TIPO_LBL = { MC: "🔘 Múltipla escolha", CE: "✔️ Certo / Errado", D: "✍️ Discursiva", SOMA: "➕ Somatório" };
   const tipoOf = r => (r.tipo && TIPO_LBL[r.tipo]) ? r.tipo : "MC";
   let list = [], qs = [], shown = 0, loading = false, score = { ok: 0, err: 0 }, picked = {}, revealed = {}, observer = null, shuffle = false;
   const bancaOf = r => String(r.banca || "Sem banca").split(" (")[0].replace(/^📥\s*/, "").trim() || "Sem banca";
   const conteudoOf = r => String(r.assunto || "").split(/\s*[:—–]\s*/)[0].trim() || "Geral";
+  const instOf = r => bancaOf(r).replace(/\s*\b(19|20)\d{2}\b/g, "").replace(/\s{2,}/g, " ").trim() || "Sem banca";
+  const anoOf = r => (bancaOf(r).match(/\b(19|20)\d{2}\b/) || [""])[0] || "Sem ano";
+  const favSet = () => new Set(loadJ("ft18_favs", []));
   const origemOf = r => (r.imp === true || r.imp === "true") ? "oficial" : "ia";
   const wrongSet = () => new Set(loadJ("ft12_bank_wrong", []));
   const seenSet = () => new Set(loadJ("mg_v10_bank_seen", []));
@@ -10432,7 +10437,10 @@ const FT12 = (() => {
     return meta;
   }
   function match(r, skip) {
-    if (skip !== "banca" && F.banca && bancaOf(r) !== F.banca) return false;
+    if (skip !== "banca" && F.banca && instOf(r) !== F.banca) return false;
+    if (skip !== "ano" && F.ano && anoOf(r) !== F.ano) return false;
+    if (skip !== "status" && F.status === "fav" && !favSet().has(r.hash)) return false;
+    if (skip !== "status" && F.status === "vip" && !r.privada) return false;
     if (skip !== "materia" && F.materia && r.materia !== F.materia) return false;
     if (skip !== "conteudo" && F.conteudo && conteudoOf(r) !== F.conteudo) return false;
     if (skip !== "nivel" && F.nivel && r.nivel !== F.nivel) return false;
@@ -10455,17 +10463,20 @@ const FT12 = (() => {
     const nv = facet("nivel", r => r.nivel).map(([v, n]) => [v, n, NV[v] || v]);
     const org = facet("origem", origemOf).map(([v, n]) => [v, n, v === "oficial" ? "📄 Prova oficial (PDF)" : "🤖 Gerada pela IA"]);
     const sw = wrongSet(), ss = seenSet(), base = (meta || []).filter(r => match(r, "status"));
-    const st = [["nova", base.filter(r => !ss.has(r.hash)).length, "🆕 Ainda não vistas"], ["errei", base.filter(r => sw.has(r.hash)).length, "❌ Que eu errei"]];
+    const sf = favSet();
+    const st = [["nova", base.filter(r => !ss.has(r.hash)).length, "🆕 Nunca fiz"], ["errei", base.filter(r => sw.has(r.hash)).length, "❌ Só as que errei"], ["fav", base.filter(r => sf.has(r.hash)).length, "⭐ Favoritas"]];
+    if (base.some(r => r.privada)) st.push(["vip", base.filter(r => r.privada).length, "👑 Só de Assinantes"]);
     return `<div class="ft12-count"><b>${count.toLocaleString("pt-BR")}</b> ${count === 1 ? "questão" : "questões"}${count !== total ? ` <span class="muted-sm">de ${total.toLocaleString("pt-BR")} no Banco</span>` : " no Banco"}</div>
       <div class="ft12-filters">
-        ${sel("banca", "Banca / origem", facet("banca", bancaOf))}
+        ${sel("banca", "Banca / origem", facet("banca", instOf))}
+        ${sel("ano", "Ano", facet("ano", anoOf).sort((a, b) => b[0].localeCompare(a[0])), "Todos")}
         ${sel("materia", "Matéria", facet("materia", r => r.materia))}
         ${sel("conteudo", "Conteúdo", facet("conteudo", conteudoOf), "Todos")}
         ${sel("nivel", "Nível", nv, "Todos")}
         ${sel("tipo", "Formato", facet("tipo", tipoOf).map(([v, n]) => [v, n, TIPO_LBL[v] || v]), "Todos")}
         ${sel("origem", "Tipo", org, "Todas")}
         ${sel("status", "Situação", st, "Todas")}
-        <div class="field" style="margin:0;"><label>Buscar palavra</label><input type="search" value="${esc(F.q)}" placeholder="Ex.: estequiometria, MRUV" onchange="FT12.setF('q', this.value)"></div>
+        <div class="field" style="margin:0;"><label>Buscar palavra</label><input type="search" value="${esc(F.q)}" placeholder="Palavra do enunciado ou assunto" onchange="FT12.setF('q', this.value)"></div>
       </div>
       <div class="ft12-actions">
         <button type="button" class="btn btn-primary" onclick="FT12.verQuestoes()">🔎 Ver questões (${count.toLocaleString("pt-BR")})</button>
@@ -10512,7 +10523,7 @@ const FT12 = (() => {
     if (!hashes.length) return [];
     const rows = await carregarPorHashes(hashes) || [];
     const by = new Map(rows.map(r => [r.hash, r]));
-    return hashes.map(h => by.get(h)).filter(Boolean).map(r => ({ ...r.question, tipo: r.question.tipo || r.tipo || "MC", banca: r.question.banca || r.banca, materia: r.question.materia || r.materia, bankHash: r.hash, bankId: r.id }));
+    return hashes.map(h => by.get(h)).filter(Boolean).map(r => ({ ...r.question, tipo: r.question.tipo || r.tipo || "MC", banca: r.question.banca || r.banca, materia: r.question.materia || r.materia, bankHash: r.hash, bankId: r.id, privada: r.fonte === "privada" }));
   }
   async function loadMore() {
     if (loading || shown >= list.length) return; loading = true;
@@ -10540,7 +10551,8 @@ const FT12 = (() => {
         <span class="badge ft12-num">QUESTÃO ${String(i + 1).padStart(2, "0")}</span>
         <span class="badge">${esc(bancaOf(q))}</span><span class="badge">${esc(q.materia || "Geral")}</span>
         ${q.assuntos ? `<span class="badge">${esc(q.assuntos)}</span>` : ""}${NV[q.nivel] ? `<span class="badge">${NV[q.nivel]}</span>` : ""}
-        ${q.importado ? `<span class="badge">📄 Prova oficial</span>` : ""}
+        ${q.importado ? `<span class="badge">📄 Prova oficial</span>` : ""}${q.privada ? `<span class="badge ft18-vip">👑 Assinantes</span>` : ""}
+        ${window.FT18 ? FT18.tools(q.bankHash, i) : ""}
       </div>
       ${q.texto_longo_banca ? `<div class="mg-q-context">${esc(q.texto_longo_banca)}</div>` : ""}
       ${q.contexto ? `<div class="mg-q-context">${esc(q.contexto)}</div>` : ""}${tab}${img}
@@ -11240,7 +11252,7 @@ const FT14 = (() => {
     ["📚", "Banco de Questões", "Provas oficiais e questões aprovadas, com filtros por banca, matéria e conteúdo, e correção comentada em cada uma."],
     ["🦉", "Professor Atlas", "Tutor coruja 24h: explica qualquer matéria, corrige seu raciocínio e resolve questões por foto."],
     ["💡", "Bizuário", "Seus erros viram bizus pocket organizados por matéria e assunto — o resumo que você precisa na véspera."],
-    ["🔁", "Revisão espaçada", "Cada erro volta em 1, 7 e 30 dias até você dominar. Flashcards estilo Anki com o conceito-chave."],
+    ["🔁", "Revisão espaçada", "Cada erro volta em 1, 3 e 7 dias até você dominar. Flashcards estilo Anki com o conceito-chave."],
     ["🏆", "Simulados Inéditos", "Provas com horário marcado, tempo oficial e ranking de todos os alunos da plataforma."],
     ["📄", "PDF → Simulado", "Envie a prova em PDF: o app transcreve, separa por conteúdo e transforma em simulado cronometrado."],
     ["✍️", "Redação com IA", "Correção por competência no padrão da banca, com nota e trechos para melhorar."],
@@ -11648,6 +11660,7 @@ const FT17 = (() => {
         ${q.assuntos || row.assunto ? `<span class="badge">${esc(q.assuntos || row.assunto)}</span>` : ""}
         ${NV[q.nivel || row.nivel] ? `<span class="badge">${NV[q.nivel || row.nivel]}</span>` : ""}
         <span class="badge">${esc(TIPO[q.tipo] || q.tipo)}</span>
+        ${!preview && row.hash && window.FT18 ? FT18.tools(row.hash, "a:" + row.hash) : ""}
       </div>
       ${q.texto_longo_banca ? `<div class="mg-q-context ft17-pre">${esc(q.texto_longo_banca)}</div>` : ""}
       ${q.contexto ? `<div class="mg-q-context ft17-pre">${esc(q.contexto)}</div>` : ""}
@@ -11758,7 +11771,10 @@ const FT17 = (() => {
     box.innerHTML = `<div class="card ft17-area">${trilha()}
       ${cur && cur.descricao ? `<p class="muted-sm" style="margin:4px 0 10px;">${esc(cur.descricao)}</p>` : ""}
       ${sub.length ? `<div class="ft17-folders">${sub.map(c => { const n = totalQ(c.id), nf = filhos(c.id).length; return `<button type="button" class="ft17-folder" data-id="${esc(c.id)}"><span class="ico">${esc(c.icone || "📁")}</span><span class="nm">${esc(c.nome)}</span><span class="ct">${nf ? `${nf} pasta${nf > 1 ? "s" : ""} • ` : ""}${n} questõe${n === 1 ? "" : "s"}</span></button>`; }).join("")}</div>` : ""}
+      ${atual === null && !sub.length ? "" : `<div class="ft18-search"><input type="search" id="ft18AssBusca" placeholder="🔎 Buscar nas questões dos Assinantes" value="${esc(buscaAss)}"></div>`}
       <div id="ft17Lista"></div></div>`;
+    const bi = $("ft18AssBusca"); if (bi) bi.onchange = () => { buscaAss = bi.value.trim(); if (buscaAss) buscarAss(); else desenharPasta(); };
+    if (buscaAss) return buscarAss();
     box.querySelectorAll("[data-nav]").forEach(a => a.onclick = ev => { ev.preventDefault(); const i = Number(a.dataset.nav); pathIds = i < 0 ? [] : pathIds.slice(0, i + 1); desenharPasta(); });
     box.querySelectorAll(".ft17-folder").forEach(b => b.onclick = () => { pathIds.push(b.dataset.id); desenharPasta(); });
     if (atual && contagem[atual]) {
@@ -11772,6 +11788,26 @@ const FT17 = (() => {
         lb.querySelectorAll(".ft17-qitem").forEach(b => b.onclick = () => areaAbrir(rows[Number(b.dataset.i)], rows, Number(b.dataset.i)));
       } catch (e) { lb.innerHTML = `<p class="muted-sm">Não consegui carregar as questões (${esc(e.message)}).</p>`; }
     } else if (atual && !sub.length) { $("ft17Lista").innerHTML = `<p class="muted-sm">Pasta vazia por enquanto.</p>`; }
+  }
+  let buscaAss = "";
+  async function buscarAss() {
+    const lb = $("ft17Lista"); if (!lb) return;
+    lb.innerHTML = `<p class="muted-sm">Buscando…</p>`;
+    try {
+      const t = buscaAss.replace(/[%*,()]/g, " ").trim();
+      const rows = await ftRest(`ft_question_private?colecao_id=not.is.null&question->>enunciado=ilike.${encodeURIComponent("*" + t + "*")}&select=${FT_Q_COLS},ordem&order=created_at.asc&limit=200`);
+      lb.innerHTML = `<div class="ft17-qlist-h">${rows.length} resultado${rows.length === 1 ? "" : "s"} para “${esc(buscaAss)}” <a href="#" id="ft18LimpaBusca">limpar</a></div>` + rows.map((r, i) => { const q = r.question || {}; return `<button type="button" class="ft17-qitem" data-i="${i}"><b>${String(i + 1).padStart(2, "0")}</b><span class="tx">${esc(String(q.enunciado || "").replace(/\s+/g, " ").slice(0, 110))}</span><span class="mt">${esc(q.materia || r.materia || "")}</span></button>`; }).join("");
+      $("ft18LimpaBusca").onclick = ev => { ev.preventDefault(); buscaAss = ""; desenharPasta(); };
+      lb.querySelectorAll(".ft17-qitem").forEach(b => b.onclick = () => areaAbrir(rows[Number(b.dataset.i)], rows, Number(b.dataset.i)));
+    } catch (e) { lb.innerHTML = `<p class="muted-sm">Não consegui buscar (${esc(e.message)}).</p>`; }
+  }
+  // botão "voltar" do celular dentro da área: questão → pasta → pasta-mãe
+  function voltarNivel() {
+    if (!areaBox || !document.getElementById("tab-assinantes")?.classList.contains("active")) return false;
+    if ($("ft17Q")) { desenharPasta(); return true; }
+    if (buscaAss) { buscaAss = ""; desenharPasta(); return true; }
+    if (pathIds.length) { pathIds.pop(); desenharPasta(); return true; }
+    return false;
   }
   // abrirQuestao(row, lista, indice): resolução normal com Anterior/Próxima
   function abrirQuestaoPadrao(row, lista, indice) {
@@ -11818,142 +11854,8 @@ const FT17 = (() => {
   async function checarAdmin() {
     if (!cloud()) { souAdmin = false; return false; }
     try { souAdmin = (await ftRest("rpc/ft_is_admin", { method: "POST", body: {} })) === true; } catch (e) { souAdmin = false; }
-    const b = document.querySelector('.nav-btn[data-tab="criarq"]'); if (b) b.style.display = souAdmin ? "" : "none";
     return souAdmin;
   }
-  const MATERIAS = ["Matemática", "Física", "Química", "Biologia", "História", "Geografia", "Filosofia", "Sociologia", "Português", "Literatura", "Gramática", "Inglês", "Espanhol", "Artes", "Redação", "Teoria Musical"];
-  const SOMA_P = ["01", "02", "04", "08", "16", "32", "64"];
-  async function renderCriarQuestao() {
-    const root = $("ft17CriarRoot"); if (!root) return;
-    if (!(await checarAdmin())) { root.innerHTML = `<div class="card ft17-lock"><div class="ft17-lock-ico">🔒</div><p>Só administradores podem criar questões.</p></div>`; return; }
-    if ($("cqForm")) return;
-    cqImgs = []; cqItens = [{ letra: "a", pergunta: "", resposta: "", criterios: "" }];
-    root.innerHTML = `<div class="card" id="cqForm"><div class="card-header"><span class="card-title">🛠️ Criar questão</span><span class="badge">vai direto para o Banco</span></div>
-      <div class="ft17-grid">
-        <div class="field"><label>Banca</label><input type="text" id="cqBanca" placeholder="Ex.: ENEM 2023 ou UFU - Simulado"></div>
-        <div class="field"><label>Matéria</label><input type="text" id="cqMateria" list="cqMatList" placeholder="Ex.: Física"><datalist id="cqMatList">${MATERIAS.map(m => `<option value="${esc(m)}">`).join("")}</datalist></div>
-        <div class="field"><label>Assunto (Conteúdo: Subárea)</label><input type="text" id="cqAssunto" placeholder="Ex.: Dinâmica: Plano Inclinado"></div>
-        <div class="field"><label>Nível</label><select id="cqNivel"><option value="facil">🟢 Fácil</option><option value="medio" selected>🟡 Médio</option><option value="dificil">🔴 Difícil</option></select></div>
-        <div class="field"><label>Tipo</label><select id="cqTipo" onchange="FT17.cqTipo()"><option value="MC">MC — Múltipla escolha</option><option value="CE">CE — Certo/Errado</option><option value="D">D — Discursiva</option><option value="SOMA">SOMA — Somatório</option></select></div>
-      </div>
-      <div class="field"><label>Texto longo da banca (texto-base completo, opcional)</label><textarea id="cqTlb" rows="4"></textarea></div>
-      <div class="field"><label>Contexto (situação curta ou [Figura: ...], opcional)</label><textarea id="cqCtx" rows="2"></textarea></div>
-      <div class="field"><label>Enunciado</label><textarea id="cqEnun" rows="4" placeholder="Fórmulas em LaTeX entre \\( e \\)"></textarea></div>
-      <div class="field"><label>🖼️ Imagens (uma ou mais)</label><input type="file" id="cqFiles" accept="image/png,image/jpeg,image/webp,image/gif" multiple onchange="FT17.cqPickImgs(this)"><div id="cqImgPrev" class="ft17-imgprev"></div></div>
-      <div id="cqTipoBox"></div>
-      <div class="field"><label>Resolução (comece com "GABARITO OFICIAL: …" e use "CONCEITO-CHAVE:")</label><textarea id="cqRes" rows="6" placeholder="GABARITO OFICIAL: B&#10;&#10;CONCEITO-CHAVE:&#10;...&#10;&#10;RESOLUÇÃO:&#10;...&#10;&#10;BIZU DO ATLAS: ..."></textarea></div>
-      <div class="ft12-actions"><button type="button" class="btn" onclick="FT17.cqPrevia()">👁 Prévia</button><button type="button" class="btn btn-primary" id="cqSalvar" onclick="FT17.cqSalvar()">💾 Salvar no Banco</button><button type="button" class="btn" onclick="FT17.cqLimpar()">🧹 Limpar</button></div>
-      <div id="cqMsg" class="muted-sm" style="margin-top:8px;"></div>
-    </div><div id="cqPrev"></div>`;
-    cqTipo();
-  }
-  function cqTipo() {
-    const t = $("cqTipo")?.value || "MC", box = $("cqTipoBox"); if (!box) return;
-    if (t === "MC") box.innerHTML = `<div class="field"><label>Alternativas</label>${"ABCDE".split("").map(L => `<div class="ft17-alt"><b>${L}</b><input type="text" id="cqOp${L}" placeholder="Texto da alternativa ${L}${L === "E" ? " (deixe vazio se a prova for A–D)" : ""}"></div>`).join("")}</div>
-      <div class="field"><label>Correta</label><select id="cqCorreta">${"ABCDE".split("").map(L => `<option>${L}</option>`).join("")}</select></div>`;
-    else if (t === "CE") box.innerHTML = `<div class="field"><label>Gabarito</label><select id="cqCorreta"><option value="C">C — CERTO</option><option value="E">E — ERRADO</option></select></div>`;
-    else if (t === "SOMA") box.innerHTML = `<div class="field"><label>Proposições (deixe vazias as que a prova não usa)</label>${SOMA_P.map(L => `<div class="ft17-alt"><b>${L}</b><input type="text" id="cqSo${L}" placeholder="Proposição ${L}"></div>`).join("")}</div>
-      <div class="field"><label>Soma correta</label><input type="text" id="cqCorreta" inputmode="numeric" placeholder="Ex.: 13"></div>`;
-    else box.innerHTML = `<div class="field"><label>Itens da discursiva</label><div id="cqItens"></div><button type="button" class="btn btn-sm" onclick="FT17.cqAddItem()">➕ Adicionar item</button></div>`;
-    if (t === "D") desenharItens();
-  }
-  function lerItens() { document.querySelectorAll(".ft17-item").forEach((el, i) => { if (!cqItens[i]) return; ["pergunta", "resposta", "criterios"].forEach(k => { cqItens[i][k] = el.querySelector(`[data-k="${k}"]`).value; }); }); }
-  function desenharItens() {
-    const box = $("cqItens"); if (!box) return;
-    box.innerHTML = cqItens.map((it, i) => `<div class="ft17-item"><div class="ft17-item-h"><b>${it.letra})</b>${cqItens.length > 1 ? `<button type="button" class="btn btn-sm" onclick="FT17.cqDelItem(${i})">🗑️</button>` : ""}</div>
-      <textarea data-k="pergunta" rows="2" placeholder="Pergunta do item ${it.letra}">${esc(it.pergunta)}</textarea>
-      <textarea data-k="resposta" rows="2" placeholder="Resposta esperada">${esc(it.resposta)}</textarea>
-      <input type="text" data-k="criterios" placeholder="Critérios de correção (opcional)" value="${esc(it.criterios)}"></div>`).join("");
-  }
-  function cqAddItem() { lerItens(); cqItens.push({ letra: String.fromCharCode(97 + cqItens.length), pergunta: "", resposta: "", criterios: "" }); desenharItens(); }
-  function cqDelItem(i) { lerItens(); cqItens.splice(i, 1); cqItens.forEach((it, k) => it.letra = String.fromCharCode(97 + k)); desenharItens(); }
-  function cqPickImgs(inp) {
-    const files = [...(inp.files || [])].filter(f => /^image\//.test(f.type));
-    files.forEach(f => { if (f.size > 8 * 1048576) return toast(`${f.name}: imagem acima de 8 MB.`, "danger"); cqImgs.push({ file: f, url: URL.createObjectURL(f) }); });
-    inp.value = ""; desenharImgs();
-  }
-  function desenharImgs() {
-    const box = $("cqImgPrev"); if (!box) return;
-    box.innerHTML = cqImgs.map((x, i) => `<div class="ft17-thumb"><img src="${esc(x.url)}" alt=""><button type="button" onclick="FT17.cqDelImg(${i})" title="Remover">✕</button></div>`).join("");
-  }
-  function cqDelImg(i) { const x = cqImgs.splice(i, 1)[0]; if (x) URL.revokeObjectURL(x.url); desenharImgs(); }
-  function montarQuestao() {
-    const v = id => String($(id)?.value || "").trim();
-    const tipo = v("cqTipo") || "MC";
-    const q = { banca: v("cqBanca"), materia: v("cqMateria"), assuntos: v("cqAssunto"), nivel: v("cqNivel") || "medio", tipo, origem: "manual", importado: false,
-      texto_longo_banca: v("cqTlb"), contexto: v("cqCtx"), enunciado: v("cqEnun"), opcoes: [], itens: [], correta: "", imagens: [], resolucao: String($("cqRes")?.value || "").trim() };
-    const erros = [];
-    if (!q.banca) erros.push("banca"); if (!q.materia) erros.push("matéria"); if (!q.enunciado || q.enunciado.length < 5) erros.push("enunciado");
-    if (tipo === "MC") {
-      q.opcoes = "ABCDE".split("").map(L => ({ letra: L, texto: v("cqOp" + L) })).filter(o => o.texto);
-      q.correta = v("cqCorreta");
-      if (q.opcoes.length < 2) erros.push("pelo menos 2 alternativas");
-      else if (!q.opcoes.some(o => o.letra === q.correta)) erros.push(`a alternativa correta (${q.correta}) está vazia`);
-    } else if (tipo === "CE") {
-      q.opcoes = [{ letra: "C", texto: "CERTO" }, { letra: "E", texto: "ERRADO" }]; q.correta = v("cqCorreta") === "E" ? "E" : "C";
-    } else if (tipo === "SOMA") {
-      q.opcoes = SOMA_P.map(L => ({ letra: L, texto: v("cqSo" + L) })).filter(o => o.texto);
-      const soma = parseInt(v("cqCorreta"), 10);
-      const possivel = q.opcoes.reduce((a, o) => a | parseInt(o.letra, 10), 0);
-      if (q.opcoes.length < 2) erros.push("pelo menos 2 proposições");
-      if (!(soma >= 0)) erros.push("soma correta"); else if ((soma & ~possivel) !== 0) erros.push(`a soma ${soma} usa proposição vazia`);
-      q.correta = String(isFinite(soma) ? soma : "").padStart(2, "0");
-    } else {
-      lerItens(); q.itens = cqItens.filter(it => it.pergunta.trim()).map(it => ({ letra: it.letra, pergunta: it.pergunta.trim(), resposta: it.resposta.trim(), criterios: it.criterios.trim() }));
-      if (!q.itens.length) erros.push("pelo menos 1 item"); else if (q.itens.some(it => !it.resposta)) erros.push("a resposta esperada de cada item");
-      q.correta = ""; delete q.opcoes;
-    }
-    if (tipo !== "D") delete q.itens;
-    if (!q.resolucao) erros.push("resolução");
-    return { q, erros };
-  }
-  function cqPrevia() {
-    const { q, erros } = montarQuestao();
-    const box = $("cqPrev"); if (!box) return;
-    box.innerHTML = `<div class="ft17-prev-h">👁 Prévia — exatamente como o aluno vai ver${erros.length ? ` <span style="color:var(--danger)">• falta: ${esc(erros.join(", "))}</span>` : ""}</div>`;
-    box.appendChild(questaoEl({ hash: "previa", question: q, tipo: q.tipo }, { numero: 1, preview: true, imagensLocais: cqImgs.map(x => x.url) }));
-    box.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-  const slug = s => String(s || "geral").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "geral";
-  async function enviarImagem(file, materia) {
-    const tok = await ftToken(); if (!tok) throw new Error("Entre na conta.");
-    const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
-    const uuid = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
-    const path = `${slug(materia)}/${uuid}.${ext === "jpg" || ext === "webp" || ext === "gif" ? ext : "png"}`;
-    const r = await fetch(`${SUPABASE_URL_FT}/storage/v1/object/questoes/${path}`, { method: "POST", headers: { apikey: SUPABASE_ANON_FT, Authorization: `Bearer ${tok.access_token}`, "Content-Type": file.type || "image/png", "x-upsert": "false" }, body: file });
-    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(`imagem ${file.name}: ${d.message || d.error || r.status}`); }
-    return path;
-  }
-  async function cqSalvar() {
-    const msg = $("cqMsg"), btn = $("cqSalvar");
-    const { q, erros } = montarQuestao();
-    if (erros.length) { msg.innerHTML = `<span style="color:var(--danger)">Preencha: ${esc(erros.join(", "))}.</span>`; return; }
-    if (!(await checarAdmin())) { msg.textContent = "Só administradores podem salvar."; return; }
-    const hash = "man_" + md5(q.enunciado.toLowerCase());
-    btn.disabled = true; msg.textContent = "Conferindo se já existe…";
-    try {
-      const ja = await ftRest(`ft_question_bank?hash=eq.${encodeURIComponent(hash)}&select=hash`);
-      if (ja && ja.length) { msg.innerHTML = `<b style="color:var(--danger)">Questão já existe no Banco.</b>`; toast("Questão já existe no Banco", "danger"); return; }
-      if (cqImgs.length) { msg.textContent = `Enviando ${cqImgs.length} imagem(ns)…`; for (const x of cqImgs) q.imagens.push(await enviarImagem(x.file, q.materia)); }
-      msg.textContent = "Salvando no Banco…";
-      const tok = await ftToken();
-      await ftRest("ft_question_bank", { method: "POST", prefer: "return=minimal", body: [{ hash, banca: q.banca, materia: q.materia, assunto: q.assuntos, nivel: q.nivel, tipo: q.tipo, question: q, audited: true, created_by: tok.user.id }] });
-      msg.innerHTML = `<b style="color:var(--success)">✅ Questão salva no Banco!</b> (${esc(hash)})`;
-      toast("✅ Questão salva no Banco!");
-      cqLimpar(true);
-    } catch (e) {
-      if (e.status === 409 || e.code === "23505") { msg.innerHTML = `<b style="color:var(--danger)">Questão já existe no Banco.</b>`; toast("Questão já existe no Banco", "danger"); }
-      else msg.innerHTML = `<span style="color:var(--danger)">Erro ao salvar: ${esc(e.message)}</span>`;
-    } finally { btn.disabled = false; }
-  }
-  function cqLimpar(manterCabecalho) {
-    ["cqTlb", "cqCtx", "cqEnun", "cqRes"].forEach(id => { const el = $(id); if (el) el.value = ""; });
-    if (!manterCabecalho) ["cqBanca", "cqMateria", "cqAssunto"].forEach(id => { const el = $(id); if (el) el.value = ""; });
-    cqImgs.forEach(x => URL.revokeObjectURL(x.url)); cqImgs = []; desenharImgs();
-    cqItens = [{ letra: "a", pergunta: "", resposta: "", criterios: "" }]; cqTipo();
-    const p = $("cqPrev"); if (p) p.innerHTML = "";
-  }
-
   /* ================= 💡 BIZUÁRIO NOVO (cadernos → tópicos → bizus, criados pelo aluno) ================= */
   const BZ = "ft13_bizuario";
   let bzPath = { caderno: "", topico: "" }, bzBusca = "";
@@ -12124,10 +12026,9 @@ const FT17 = (() => {
   function init() {
     if (!window.App || !document.querySelector('.nav-btn[data-tab="banco"]')) return setTimeout(init, 300);
     mountTab("assinantes", "⭐", "Assinantes", "banco", "ft17AssRoot");
-    mountTab("criarq", "🛠️", "Criar questão", "atlas", "ft17CriarRoot", true);
     if (!App._ft17Tab) {
       const orig = App.renderTab.bind(App);
-      App.renderTab = function (tab) { if (tab === "assinantes") return renderAssinantesTab(); if (tab === "criarq") return renderCriarQuestao(); if (tab === "bizuario") return renderBizuario(); return orig(tab); };
+      App.renderTab = function (tab) { if (tab === "assinantes") return renderAssinantesTab(); if (tab === "bizuario") return renderBizuario(); return orig(tab); };
       App._ft17Tab = true;
     }
     avisoLinkEmail();
@@ -12137,8 +12038,7 @@ const FT17 = (() => {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 900)); else setTimeout(init, 900);
 
   return {
-    questaoEl, renderAreaAssinantes, abrirQuestao: abrirQuestaoPadrao, renderAssinantesTab, md5, checarAdmin,
-    renderCriarQuestao, cqTipo, cqAddItem, cqDelItem, cqPickImgs, cqDelImg, cqPrevia, cqSalvar, cqLimpar, _montar: montarQuestao,
+    questaoEl, renderAreaAssinantes, abrirQuestao: abrirQuestaoPadrao, renderAssinantesTab, md5, checarAdmin, voltarNivel,
     renderBizuario, bizuEditor, bzGo, bzNovoCaderno, bzNovoTopico, bzRenomear, bzApagarPasta, bzFix, bzDel, bzEdit, bzAtlas, bzImprimir, bzAll,
     get _c() { return bzPath.caderno; }, get _t() { return bzPath.topico; }
   };
@@ -12146,6 +12046,255 @@ const FT17 = (() => {
 window.FT17 = FT17;
 window.renderQuestaoNova = (row, onResultado) => window.FT16 ? FT16.renderQuestaoNova(row, onResultado) : { imagens: null, corpo: null };
 window.renderAreaAssinantes = (container, abrirQuestao) => FT17.renderAreaAssinantes(container, abrirQuestao);
+</script>
+
+<script id="ft-v18-js">
+/* ==========================================================================
+   FOCO TOTAL v18 — botão voltar do celular, continuar simulado, revisões do
+   dia, favoritas, reportar erro, pontos fracos, tamanho da letra, aviso de
+   nova versão e gestão de Assinantes no painel admin.
+   ========================================================================== */
+const FT18 = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const toast = (m, t) => { if (window.UI) UI.toast(m, t); };
+  const loadJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } };
+  const saveJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const cloud = () => !!(window.FT && FT.cloudReady && FT.cloudReady());
+
+  /* ================= 1) BOTÃO VOLTAR DO CELULAR ================= */
+  const pilha = []; let vindoDoVoltar = false, saidaArmada = 0, guardOk = false;
+  function empurrarGuarda() { try { history.pushState({ ft18: Date.now() }, "", location.href); guardOk = true; } catch (e) {} }
+  function abaAtual() { return (window.App && App.tab) || "inicio"; }
+  function exameEmAndamento() {
+    try { const ex = MG.getExam(); return !!(ex && !ex.graded && Array.isArray(ex.questions) && ex.questions.length); } catch (e) { return false; }
+  }
+  function aoVoltar() {
+    try {
+      // 1. Janela aberta (modal, página de vendas, tela cheia)
+      if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return empurrarGuarda(); }
+      if (window.UI && UI.isModalOpen && UI.isModalOpen()) { if (!UI.persistent) UI.closeModal(); return empurrarGuarda(); }
+      if ($("ft14Sales")?.classList.contains("open") && window.FT14) { FT14.closeSales(); return empurrarGuarda(); }
+      // 2. Dentro das pastas dos Assinantes: sobe um nível
+      if (window.FT17 && FT17.voltarNivel && FT17.voltarNivel()) return empurrarGuarda();
+      // 3. Aba anterior
+      const atual = abaAtual();
+      if (atual === "simulados" && exameEmAndamento()) toast("💾 Simulado salvo. Continue pelo card no Início quando quiser.");
+      while (pilha.length && pilha[pilha.length - 1] === atual) pilha.pop();
+      if (pilha.length) { vindoDoVoltar = true; App.switchTab(pilha.pop()); vindoDoVoltar = false; return empurrarGuarda(); }
+      if (atual !== "inicio") { vindoDoVoltar = true; App.switchTab("inicio"); vindoDoVoltar = false; return empurrarGuarda(); }
+      // 4. No Início: toque duplo para sair
+      if (Date.now() - saidaArmada < 2500) { guardOk = false; try { history.back(); } catch (e) {} return; }
+      saidaArmada = Date.now(); toast("Toque em voltar de novo para sair do app.");
+      empurrarGuarda();
+    } catch (e) { empurrarGuarda(); }
+  }
+  function instalarVoltar() {
+    if (!window.App || App._ft18Nav) return;
+    const orig = App.switchTab.bind(App);
+    App.switchTab = function (tab) {
+      const antes = abaAtual();
+      const r = orig(tab);
+      if (!vindoDoVoltar && antes && antes !== abaAtual()) { pilha.push(antes); if (pilha.length > 30) pilha.shift(); }
+      return r;
+    };
+    App._ft18Nav = true;
+    empurrarGuarda();
+    window.addEventListener("popstate", aoVoltar);
+    // alguns celulares só liberam o histórico depois do 1º toque
+    document.addEventListener("click", () => { if (!guardOk) empurrarGuarda(); }, { once: true, capture: true });
+  }
+
+  /* ================= 2) CARDS DO INÍCIO: continuar simulado + revisões do dia ================= */
+  function cardsInicio() {
+    const home = $("tab-inicio"); if (!home) return;
+    let box = $("ft18Home");
+    if (!box) { box = document.createElement("div"); box.id = "ft18Home"; home.prepend(box); }
+    let html = "";
+    try {
+      const ex = MG.getExam();
+      if (ex && !ex.graded && Array.isArray(ex.questions) && ex.questions.length) {
+        const feitas = MG.answeredCount ? MG.answeredCount(ex) : 0, tot = ex.questions.length;
+        html += `<div class="card ft18-card"><div><b>⏸ Simulado em andamento</b><div class="muted-sm">${esc(String(ex.banca || "Simulado").slice(0, 70))} • ${feitas} de ${tot} respondidas</div></div>
+          <button type="button" class="btn btn-primary" onclick="FT18.continuarSimulado()">▶ Continuar</button></div>`;
+      }
+    } catch (e) {}
+    try {
+      const due = MG.srsDue ? MG.srsDue().length : 0;
+      if (due) html += `<div class="card ft18-card"><div><b>🔁 ${due} erro${due > 1 ? "s" : ""} para revisar hoje</b><div class="muted-sm">Revisão em 1, 3 e 7 dias — refaça para fixar.</div></div>
+        <button type="button" class="btn btn-primary" onclick="MG.refazerErros()">Revisar agora</button></div>`;
+    } catch (e) {}
+    box.innerHTML = html;
+  }
+  function continuarSimulado() {
+    App.switchTab("simulados");
+    try { MG.setMode("simulado"); } catch (e) {}
+    setTimeout(() => $("mgFeed")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+  }
+
+  /* ================= 3) FAVORITAS + REPORTAR (Banco e Assinantes) ================= */
+  const favs = () => loadJ("ft18_favs", []);
+  function tools(hash, key) {
+    if (!hash) return "";
+    const on = favs().includes(hash);
+    return `<span class="ft18-tools"><button type="button" class="ft18-ic ${on ? "on" : ""}" title="Favoritar" aria-label="Favoritar questão" data-fav="${esc(hash)}" onclick="FT18.fav(this)">${on ? "⭐" : "☆"}</button><button type="button" class="ft18-ic" title="Reportar erro" aria-label="Reportar erro na questão" data-rep="${esc(hash)}" onclick="FT18.reportar(this)">🚩</button></span>`;
+  }
+  function fav(btn) {
+    const h = btn.dataset.fav; let l = favs();
+    const on = !l.includes(h);
+    l = on ? [...l, h].slice(-3000) : l.filter(x => x !== h); saveJ("ft18_favs", l);
+    document.querySelectorAll(`[data-fav="${CSS.escape(h)}"]`).forEach(b => { b.classList.toggle("on", on); b.textContent = on ? "⭐" : "☆"; });
+    toast(on ? "⭐ Salva nas Favoritas (Banco → Situação → Favoritas)." : "Removida das Favoritas.");
+  }
+  const MOTIVOS = ["Gabarito errado", "Enunciado ambíguo ou com dado faltando", "Erro de digitação / texto cortado", "Falta imagem / figura", "Outro"];
+  function reportar(btn) {
+    const h = btn.dataset.rep;
+    UI.openModal(`<h3 style="margin-bottom:10px;">🚩 Reportar erro na questão</h3>
+      <div class="field"><label>O que está errado?</label><select id="ft18RepMot">${MOTIVOS.map(m => `<option>${esc(m)}</option>`).join("")}</select></div>
+      <div class="field"><label>Detalhes (opcional)</label><textarea id="ft18RepNota" rows="3" maxlength="600" placeholder="Ex.: a alternativa C também está correta porque…"></textarea></div>
+      <div class="modal-actions"><button class="btn" onclick="UI.closeModal()">Cancelar</button><button class="btn btn-primary" id="ft18RepEnviar">Enviar</button></div>`);
+    $("ft18RepEnviar").onclick = async () => {
+      if (!cloud()) { UI.closeModal(); return toast("Entre na sua conta para reportar."); }
+      const reason = $("ft18RepMot").value, note = ($("ft18RepNota").value || "").trim();
+      $("ft18RepEnviar").disabled = true;
+      try {
+        let q = null;
+        try { const rows = await carregarPorHashes([h]); q = rows[0] ? { ...rows[0].question, _fonte: rows[0].fonte } : null; } catch (e) {}
+        await FT.rest("ft_reports", { method: "POST", body: { user_id: FT.userId(), user_email: FT.userEmail(), bank_hash: h, reason, note, question: q }, prefer: "return=minimal" });
+        UI.closeModal(); toast("✅ Reporte enviado. Obrigado!");
+        btn.disabled = true; btn.title = "Reportada";
+      } catch (e) { $("ft18RepEnviar").disabled = false; toast(`Não foi possível enviar: ${e.message}`, "danger"); }
+    };
+  }
+
+  /* ================= 4) PAINEL ADMIN: membros dos Assinantes ================= */
+  async function adminAmigos(box) {
+    box.innerHTML = `<div class="card-header"><span class="card-title">👑 Assinantes (quem vê a área ⭐)</span></div>
+      <p class="muted-sm" style="margin-bottom:8px;">A pessoa precisa já ter conta no app (e estar aprovada em 👥 Usuários). Digite o e-mail dela para liberar a área de Assinantes.</p>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"><input type="email" id="ft18AmEmail" placeholder="email@exemplo.com" style="flex:1; min-width:200px;"><button class="btn btn-primary" id="ft18AmAdd">➕ Adicionar</button></div>
+      <div id="ft18AmLista"><p class="muted-sm">Carregando…</p></div>`;
+    const lista = async () => {
+      const el = $("ft18AmLista"); if (!el) return;
+      try {
+        const rows = await FT.rest("rpc/ft_admin_membros", { method: "POST", body: {} }) || [];
+        el.innerHTML = rows.length ? rows.map(r => `<div class="list-item" style="justify-content:space-between;"><span>👤 ${esc(r.email)} <span class="muted-sm">desde ${new Date(r.adicionado_em).toLocaleDateString("pt-BR")}</span></span><button class="btn btn-sm btn-danger" data-rm="${esc(r.email)}">Remover</button></div>`).join("") : `<div class="empty-state">Ninguém no grupo ainda.</div>`;
+        el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
+          if (!confirm(`Tirar ${b.dataset.rm} dos Assinantes?`)) return;
+          try { await FT.rest("rpc/ft_admin_rm_membro", { method: "POST", body: { p_email: b.dataset.rm } }); toast("Removido."); lista(); } catch (e) { toast(e.message, "danger"); }
+        });
+      } catch (e) {
+        el.innerHTML = /function|not find|404|PGRST202/i.test(e.message) ? `<p class="muted-sm">⚙️ Esta função ainda não foi ativada no servidor. Assim que for, a lista aparece aqui.</p>` : `<p class="muted-sm">Erro: ${esc(e.message)}</p>`;
+      }
+    };
+    $("ft18AmAdd").onclick = async () => {
+      const email = ($("ft18AmEmail").value || "").trim(); if (!email) return;
+      try {
+        const r = await FT.rest("rpc/ft_admin_add_membro", { method: "POST", body: { p_email: email } });
+        if (r === "nao_encontrado") return toast("Não achei conta com esse e-mail. Peça para a pessoa criar a conta primeiro.", "danger");
+        if (r === "grupo_inexistente") return toast("Grupo Assinantes não existe.", "danger");
+        toast(`✅ ${email} agora vê a área de Assinantes.`); $("ft18AmEmail").value = ""; lista();
+      } catch (e) { toast(e.message, "danger"); }
+    };
+    lista();
+  }
+
+  /* ================= 5) PONTOS FRACOS (Estatísticas) ================= */
+  function pontosFracos() {
+    const tab = $("tab-estatisticas"); if (!tab) return;
+    let box = $("ft18Fracos");
+    if (!box) { box = document.createElement("div"); box.id = "ft18Fracos"; box.className = "card"; tab.appendChild(box); }
+    const cut = Date.now() - 90 * 86400000, map = {};
+    loadJ("mg_v10_hist", []).filter(h => (h.at || 0) >= cut && Array.isArray(h.itens)).forEach(h => h.itens.forEach(x => {
+      const m = x.m || "Geral", c = String(x.a || "Geral").split(/\s*[:—–]\s*/)[0].trim() || "Geral", k = m + "|" + c;
+      map[k] = map[k] || { m, c, t: 0, ok: 0 }; map[k].t++; map[k].ok += typeof x.nota === "number" ? x.nota : (x.ok ? 1 : 0);
+    }));
+    const todos = Object.values(map).filter(x => x.t >= 3).map(x => ({ ...x, p: x.ok / x.t }));
+    const fracos = todos.sort((a, b) => a.p - b.p || b.t - a.t).slice(0, 8);
+    const cor = p => p >= .7 ? "var(--success)" : p >= .5 ? "var(--warning)" : "var(--danger)";
+    box.innerHTML = `<div class="card-header"><span class="card-title">🎯 Pontos fracos (últimos 90 dias)</span></div>
+      ${fracos.length ? fracos.map(x => `<div class="ft18-fraco"><div class="ft18-fraco-t"><b>${esc(x.c)}</b> <span class="muted-sm">${esc(x.m)} • ${x.t} questões</span></div>
+        <div class="ft18-bar"><i style="width:${Math.round(x.p * 100)}%; background:${cor(x.p)}"></i></div><span class="ft18-pct" style="color:${cor(x.p)}">${Math.round(x.p * 100)}%</span>
+        <button type="button" class="btn btn-sm" onclick='FT18.treinar(${JSON.stringify(x.m).replace(/'/g, "&#39;")}, ${JSON.stringify(x.c).replace(/'/g, "&#39;")})'>Treinar</button></div>`).join("")
+        : `<div class="empty-state">Resolva pelo menos 3 questões de um mesmo conteúdo (Banco ou simulados) para ver seus pontos fracos.</div>`}`;
+  }
+  async function treinar(m, c) {
+    App.switchTab("banco");
+    if (!window.FT12) return;
+    await FT12.renderBanco();
+    FT12.clearF(); FT12.setF("materia", m); FT12.setF("conteudo", c); FT12.verQuestoes();
+  }
+
+  /* ================= 6) TAMANHO DA LETRA ================= */
+  const FONTES = [0.9, 1, 1.1, 1.22, 1.36];
+  function aplicarFonte() { document.documentElement.style.setProperty("--ft18-q", String(FONTES[loadJ("ft18_font", 1)] || 1)); }
+  function setFonte(d) { const i = Math.max(0, Math.min(FONTES.length - 1, (loadJ("ft18_font", 1)) + d)); saveJ("ft18_font", i); aplicarFonte(); cardFonte(); }
+  function cardFonte() {
+    const tab = $("tab-config"); if (!tab) return;
+    let box = $("ft18Fonte");
+    if (!box) { box = document.createElement("div"); box.id = "ft18Fonte"; box.className = "card"; tab.prepend(box); }
+    const i = loadJ("ft18_font", 1);
+    box.innerHTML = `<div class="card-header"><span class="card-title">🔠 Tamanho da letra das questões</span></div>
+      <div style="display:flex; align-items:center; gap:10px;"><button class="btn" onclick="FT18.setFonte(-1)" ${i <= 0 ? "disabled" : ""}>A−</button>
+      <span class="ft18-amostra">Texto de exemplo (${Math.round(FONTES[i] * 100)}%)</span>
+      <button class="btn" onclick="FT18.setFonte(1)" ${i >= FONTES.length - 1 ? "disabled" : ""}>A+</button></div>`;
+  }
+
+  /* ================= 7) NOVA VERSÃO DISPONÍVEL ================= */
+  function avisoVersao() {
+    if (!("serviceWorker" in navigator) || !/^https?:/.test(location.protocol)) return;
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadController || $("ft18Upd")) return;
+      const b = document.createElement("button"); b.id = "ft18Upd"; b.type = "button"; b.className = "ft18-upd";
+      b.textContent = "✨ Nova versão disponível — toque para atualizar";
+      b.onclick = () => location.reload(); document.body.appendChild(b);
+    });
+    const checar = () => navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+    setInterval(checar, 30 * 60000);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checar(); });
+  }
+
+  /* ================= ESTILO ================= */
+  function css() {
+    if ($("ft18Css")) return;
+    const st = document.createElement("style"); st.id = "ft18Css";
+    st.textContent = `
+      .mg-q-stem, .mg-q-context, .mg-opt-text, .mg-res-box, .ft17-pre, .ft18-amostra { font-size: calc(1em * var(--ft18-q, 1)); }
+      .ft18-card { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; border-left:4px solid var(--primary); }
+      .ft18-tools { margin-left:auto; display:inline-flex; gap:4px; }
+      .ft18-ic { background:none; border:1px solid var(--border); border-radius:8px; padding:2px 8px; cursor:pointer; font-size:1rem; line-height:1.4; color:inherit; }
+      .ft18-ic.on { border-color:#f59e0b; }
+      .ft18-ic:disabled { opacity:.45; }
+      .mg-q-badges { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+      .ft18-vip { background: color-mix(in srgb, #f59e0b 18%, var(--surface)); }
+      .ft18-search { margin:8px 0; } .ft18-search input { width:100%; }
+      .ft18-fraco { display:grid; grid-template-columns: 1fr 90px 44px auto; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--border); }
+      .ft18-fraco-t { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+      .ft18-bar { height:8px; background:var(--border); border-radius:6px; overflow:hidden; } .ft18-bar i { display:block; height:100%; }
+      .ft18-pct { font-weight:700; font-size:.85rem; text-align:right; }
+      @media (max-width:520px) { .ft18-fraco { grid-template-columns: 1fr 60px 40px; } .ft18-fraco .btn { grid-column: 1 / -1; } }
+      .ft18-upd { position:fixed; left:50%; bottom:calc(16px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:9999; background:var(--primary); color:#fff; border:0; border-radius:999px; padding:12px 18px; font-weight:700; box-shadow:0 6px 20px rgba(0,0,0,.25); cursor:pointer; }`;
+    document.head.appendChild(st);
+  }
+
+  /* ================= INICIALIZAÇÃO ================= */
+  function init() {
+    if (!window.App || !App.renderHome || !window.MG) return setTimeout(init, 300);
+    css(); aplicarFonte(); instalarVoltar(); avisoVersao();
+    if (!App._ft18) {
+      const rh = App.renderHome.bind(App); App.renderHome = function () { const r = rh(); try { cardsInicio(); } catch (e) {} return r; };
+      const rs = App.renderStats.bind(App); App.renderStats = function () { const r = rs(); try { pontosFracos(); } catch (e) {} return r; };
+      const rc = App.renderConfig.bind(App); App.renderConfig = function () { const r = rc(); try { cardFonte(); } catch (e) {} return r; };
+      App._ft18 = true;
+    }
+    try { cardsInicio(); } catch (e) {}
+    try { if (abaAtual() === "estatisticas") pontosFracos(); if (abaAtual() === "config") cardFonte(); } catch (e) {}
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 1000)); else setTimeout(init, 1000);
+
+  return { tools, fav, reportar, adminAmigos, continuarSimulado, treinar, setFonte, cardsInicio, pontosFracos, _pilha: pilha };
+})();
+window.FT18 = FT18;
 </script>
 
 </body>
