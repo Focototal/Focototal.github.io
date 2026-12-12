@@ -1708,7 +1708,8 @@ window.ftTrialBanner = function () {
     const hoje = new Date().toISOString().slice(0, 10), chave = "ft_trial_fechado";
     let fechadoHoje = false; try { fechadoHoje = localStorage.getItem(chave) === hoje; } catch (e) {}
     if (fechadoHoje && dias > 3) { if (bar) bar.remove(); return; }
-    const contato = `<a href="mailto:edcleyresolve@gmail.com?subject=Quero%20o%20VIP%20do%20Foco%20Total">Garantir meu VIP</a>`;
+    const sup = window.FT_SUPORTE_EMAIL || "";
+    const contato = sup ? `<a href="mailto:${sup}?subject=Quero%20o%20VIP%20do%20Foco%20Total">Garantir meu VIP</a>` : `Garanta seu VIP com o administrador.`;
     let html, cls = "";
     if (!t.ativo) { cls = "fim"; html = `Seu teste VIP de 14 dias terminou. Você continua no plano Grátis. ${contato}`; }
     else if (dias <= 1) { cls = "urg"; html = `👑 Último dia do seu VIP grátis! ${contato}`; }
@@ -13969,17 +13970,20 @@ const FT25 = (() => {
   function fimOnboard() { saveJ("ft25_onboard", Date.now()); UI.closeModal(); }
 
   /* ============ 6) APROVAÇÕES INFORMADAS + AJUDA, SUPORTE E PRIVACIDADE ============ */
-  const SUPORTE = "edcleyresolve@gmail.com";
+  // E-mail de suporte: o Lucca vai criar um novo. Enquanto estiver vazio, os botões de e-mail ficam escondidos.
+  window.FT_SUPORTE_EMAIL = window.FT_SUPORTE_EMAIL || "";
+  const SUPORTE = window.FT_SUPORTE_EMAIL || "o canal de suporte (em breve)";
+  const temSup = !!window.FT_SUPORTE_EMAIL;
   function cardAjuda() {
     const tab = $("tab-config"); if (!tab || $("ft25Ajuda")) return;
     const c = document.createElement("div"); c.id = "ft25Ajuda"; c.className = "card";
     c.innerHTML = `<div class="card-header"><span class="card-title">🛟 Ajuda, suporte e privacidade</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
         <button class="btn btn-sm" onclick="FT25.ajuda()">❓ Central de ajuda</button>
-        <a class="btn btn-sm" href="mailto:${SUPORTE}?subject=Suporte%20Foco%20Total">✉️ Falar com o suporte</a>
+        ${temSup ? `<a class="btn btn-sm" href="mailto:${SUPORTE}?subject=Suporte%20Foco%20Total">✉️ Falar com o suporte</a>` : ""}
         <button class="btn btn-sm" onclick="FT25.privacidade()">🔒 Privacidade (LGPD)</button>
         <button class="btn btn-sm" onclick="App.exportBackup && App.exportBackup()">⬇️ Baixar meus dados</button>
-        <a class="btn btn-sm" href="mailto:${SUPORTE}?subject=Excluir%20minha%20conta%20Foco%20Total&body=Quero%20excluir%20minha%20conta%20e%20meus%20dados.%20E-mail%20da%20conta%3A%20">🗑 Pedir exclusão da conta</a>
+        ${temSup ? `<a class="btn btn-sm" href="mailto:${SUPORTE}?subject=Excluir%20minha%20conta%20Foco%20Total&body=Quero%20excluir%20minha%20conta%20e%20meus%20dados.%20E-mail%20da%20conta%3A%20">🗑 Pedir exclusão da conta</a>` : ""}
         <button class="btn btn-sm" onclick="FT25.aprovado()">🎓 Fui aprovado(a)!</button>
         <label class="btn btn-sm" style="cursor:pointer"><input type="checkbox" ${document.body.classList.contains("ft25-contraste") ? "checked" : ""} onchange="FT25.contraste(this.checked)"> Alto contraste</label>
       </div>`;
@@ -13994,7 +13998,7 @@ const FT25 = (() => {
       ["Meus dados aparecem no celular e no computador?", "Sim, quando você está logado. Plano, histórico de questões, erros, flashcards, metas, desafios, redações e calendário sincronizam com a sua conta."],
       ["A nota da redação e o Índice de Prontidão são oficiais?", "Não. São estimativas do app com base nos seus dados para orientar o estudo."],
       ["Esqueci minha senha", "Na tela de login, toque em “Esqueci minha senha” e siga o link enviado ao seu e-mail."],
-      ["Como falo com alguém?", `Pelo e-mail ${SUPORTE}.`]
+      ["Como falo com alguém?", temSup ? `Pelo e-mail ${SUPORTE}.` : `O canal de suporte será divulgado em breve.`]
     ];
     UI.openModal(`<h3 style="margin-bottom:8px;">❓ Central de ajuda</h3><div class="ft25-faq">${F.map(([q, r]) => `<details><summary>${esc(q)}</summary><p>${esc(r)}</p></details>`).join("")}</div><div class="modal-actions"><button class="btn btn-primary" onclick="UI.closeModal()">Fechar</button></div>`);
   }
@@ -14004,8 +14008,8 @@ const FT25 = (() => {
       <h4>Quais dados guardamos</h4><p>Nome e e-mail da conta; seus dados de estudo (sessões, tarefas, metas, plano, questões respondidas, erros, flashcards, redações, calendário); preferências do app. Chaves de IA que você cadastrar ficam só no seu aparelho.</p>
       <h4>Para que usamos</h4><p>Para fazer o app funcionar, sincronizar seus dados entre aparelhos, gerar seu plano e seus relatórios. No ranking das Salas aparecem apenas nome, avatar e tempo de estudo.</p>
       <h4>Onde ficam</h4><p>No seu aparelho e na nossa base no Supabase, protegida por regras que só deixam cada pessoa acessar os próprios dados. Correções com IA enviam o texto da questão/redação ao provedor de IA apenas para gerar a resposta.</p>
-      <h4>Seus direitos</h4><p>Você pode baixar seus dados (botão “Baixar meus dados”), corrigir informações e pedir a exclusão da conta e dos dados pelo e-mail ${SUPORTE}.</p>
-      <h4>Contato</h4><p>${SUPORTE}</p>
+      <h4>Seus direitos</h4><p>Você pode baixar seus dados (botão “Baixar meus dados”), corrigir informações e pedir a exclusão da conta e dos dados ${temSup ? "pelo e-mail " + SUPORTE : "pelo canal de suporte (em breve)"}.</p>
+      <h4>Contato</h4><p>${temSup ? SUPORTE : "Em breve."}</p>
       <p class="muted-sm">Este resumo deve ser revisado pelo responsável do Foco Total antes da venda de assinaturas.</p></div>
       <div class="modal-actions"><button class="btn btn-primary" onclick="UI.closeModal()">Fechar</button></div>`);
   }
