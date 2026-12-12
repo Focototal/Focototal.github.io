@@ -1619,6 +1619,77 @@
   #mg-root .mg-quota-chip.zero { border-color: var(--danger); opacity: .85; }
 </style>
 
+<style id="ft-grafico-css">
+.ft-graf { background:#fff; border:1px solid var(--ft21-line, #e5e7eb); border-radius:14px; padding:10px 8px 6px; margin:10px 0; color:#1f2937; }
+.ft-graf svg { width:100%; height:auto; display:block; font-family: inherit; }
+.ft-graf-leg { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; font-size:.75rem; margin-top:4px; }
+.ft-graf-leg span { display:inline-flex; align-items:center; gap:5px; } .ft-graf-leg i { width:16px; height:4px; border-radius:2px; display:inline-block; }
+</style>
+<script id="ft-grafico-js">
+/* Desenha o campo "grafico" das questões (linha, barras ou dispersão) em SVG — sem bibliotecas externas, funciona offline e na impressão. */
+window.ftGraficoSVG = function (g) {
+  try {
+    const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const COR = ["#7c3aed", "#ef4444", "#0ea5e9", "#10b981", "#f59e0b"], TRACO = ["", "6 4", "2 3", "10 4 2 4", ""];
+    const W = 600, H = 330, L = 62, R = 18, T = g.titulo ? 34 : 16, B = 52, pw = W - L - R, ph = H - T - B;
+    const tipo = ["barras", "dispersao"].includes(g.tipo) ? g.tipo : "linha";
+    const series = (Array.isArray(g.series) ? g.series : []).slice(0, 5);
+    if (!series.length) return "";
+    const nice = (mn, mx, n = 5) => {
+      if (mn === mx) { mx = mn + 1; mn = mn - (mn > 0 ? 0 : 1); }
+      const raw = (mx - mn) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw) || raw;
+      const a = Math.floor(mn / st) * st, b = Math.ceil(mx / st) * st, ticks = []; for (let v = a; v <= b + st / 2; v += st) ticks.push(Math.round(v * 1e6) / 1e6);
+      return { a, b, ticks };
+    };
+    const fmt = v => (Math.abs(v) >= 1000 ? v.toLocaleString("pt-BR") : String(v).replace(".", ","));
+    const ex = g.eixo_x || {}, ey = g.eixo_y || {}, rot = (e) => esc((e.rotulo || "") + (e.unidade ? ` (${e.unidade})` : ""));
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.titulo || "Gráfico")}">`;
+    if (g.titulo) svg += `<text x="${W / 2}" y="20" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">${esc(g.titulo)}</text>`;
+    let ys = [];
+    if (tipo === "barras") {
+      const cats = (Array.isArray(g.categorias) ? g.categorias : []).slice(0, 20); if (!cats.length) return "";
+      series.forEach(s => (s.valores || []).forEach(v => ys.push(Number(v) || 0)));
+      const Y = nice(Math.min(0, ...ys), Math.max(...ys)), yp = v => T + ph - (v - Y.a) / (Y.b - Y.a) * ph;
+      Y.ticks.forEach(t => { svg += `<line x1="${L}" x2="${W - R}" y1="${yp(t)}" y2="${yp(t)}" stroke="#e5e7eb"/><text x="${L - 6}" y="${yp(t) + 4}" text-anchor="end" font-size="11" fill="#4b5563">${fmt(t)}</text>`; });
+      const gw = pw / cats.length, bw = Math.min(40, gw * 0.8 / series.length);
+      cats.forEach((c, i) => {
+        const x0 = L + i * gw + (gw - bw * series.length) / 2;
+        series.forEach((s, j) => { const v = Number((s.valores || [])[i]) || 0, y = yp(Math.max(v, 0)), h = Math.abs(yp(v) - yp(0)); svg += `<rect x="${x0 + j * bw}" y="${v >= 0 ? y : yp(0)}" width="${bw - 2}" height="${h}" rx="3" fill="${COR[j]}"/>`; });
+        svg += `<text x="${L + i * gw + gw / 2}" y="${T + ph + 16}" text-anchor="middle" font-size="11" fill="#374151">${esc(String(c).slice(0, 14))}</text>`;
+      });
+    } else {
+      let xs = []; series.forEach(s => (s.pontos || []).slice(0, 40).forEach(p => { xs.push(Number(p[0])); ys.push(Number(p[1])); }));
+      xs = xs.filter(isFinite); ys = ys.filter(isFinite); if (!xs.length) return "";
+      const X = nice(Math.min(...xs), Math.max(...xs), 7), Y = nice(Math.min(0, ...ys), Math.max(...ys));
+      const xp = v => L + (v - X.a) / (X.b - X.a) * pw, yp = v => T + ph - (v - Y.a) / (Y.b - Y.a) * ph;
+      Y.ticks.forEach(t => { svg += `<line x1="${L}" x2="${W - R}" y1="${yp(t)}" y2="${yp(t)}" stroke="#e5e7eb"/><text x="${L - 6}" y="${yp(t) + 4}" text-anchor="end" font-size="11" fill="#4b5563">${fmt(t)}</text>`; });
+      X.ticks.forEach(t => { svg += `<line x1="${xp(t)}" x2="${xp(t)}" y1="${T + ph}" y2="${T + ph + 4}" stroke="#6b7280"/><text x="${xp(t)}" y="${T + ph + 16}" text-anchor="middle" font-size="11" fill="#4b5563">${fmt(t)}</text>`; });
+      (Array.isArray(g.marcas) ? g.marcas : []).slice(0, 4).forEach(m => { const x = xp(Number(m.x)); if (!isFinite(x)) return; svg += `<line x1="${x}" x2="${x}" y1="${T}" y2="${T + ph}" stroke="#9ca3af" stroke-dasharray="4 4"/><text x="${x + 4}" y="${T + 12}" font-size="10.5" fill="#6b7280">${esc(m.rotulo || "")}</text>`; });
+      series.forEach((s, j) => {
+        const pts = (s.pontos || []).slice(0, 40).map(p => [Number(p[0]), Number(p[1])]).filter(p => isFinite(p[0]) && isFinite(p[1])).sort((a, b) => a[0] - b[0]);
+        if (tipo === "linha" && pts.length > 1) {
+          // curva suave (Catmull-Rom → Bézier)
+          let d = `M${xp(pts[0][0])},${yp(pts[0][1])}`;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+            const c1x = xp(p1[0]) + (xp(p2[0]) - xp(p0[0])) / 6, c1y = yp(p1[1]) + (yp(p2[1]) - yp(p0[1])) / 6;
+            const c2x = xp(p2[0]) - (xp(p3[0]) - xp(p1[0])) / 6, c2y = yp(p2[1]) - (yp(p3[1]) - yp(p1[1])) / 6;
+            d += ` C${c1x},${Math.min(T + ph, c1y)} ${c2x},${Math.min(T + ph, c2y)} ${xp(p2[0])},${yp(p2[1])}`;
+          }
+          svg += `<path d="${d}" fill="none" stroke="${COR[j]}" stroke-width="2.6" stroke-dasharray="${TRACO[j]}" stroke-linecap="round"/>`;
+        } else pts.forEach(p => { svg += `<circle cx="${xp(p[0])}" cy="${yp(p[1])}" r="4" fill="${COR[j]}"/>`; });
+      });
+    }
+    svg += `<line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" stroke="#374151" stroke-width="1.4"/><line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="#374151" stroke-width="1.4"/>`;
+    if (rot(ex)) svg += `<text x="${L + pw / 2}" y="${H - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">${rot(ex)}</text>`;
+    if (rot(ey)) svg += `<text transform="translate(16 ${T + ph / 2}) rotate(-90)" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">${rot(ey)}</text>`;
+    svg += `</svg>`;
+    const leg = series.length > 1 || series[0].nome ? `<div class="ft-graf-leg">${series.map((s, j) => `<span><i style="background:${COR[j]}"></i>${esc(s.nome || "Série " + (j + 1))}</span>`).join("")}</div>` : "";
+    return `<div class="ft-graf">${svg}${leg}</div>`;
+  } catch (e) { return ""; }
+};
+</script>
+
 </head>
 <body>
 <script id="ft-auth-callback">
@@ -6437,7 +6508,7 @@ Responda APENAS com: [{"n":1,"origem":"${origemManual || ""}","materia":"...","a
     const nv = NIVEIS[nivel] || NIVEIS.medio;
     const pack = questions.map((q, i) => ({
       i, tipo: q.tipo, texto_base: q.texto_longo_banca || "", contexto: q.contexto || "",
-      tabela: q.tabela_dados || null, enunciado: q.enunciado,
+      tabela: q.tabela_dados || null, grafico: q.grafico || null, enunciado: q.enunciado,
       opcoes: q.tipo === "CE" ? [{ letra: "C", texto: "CERTO" }, { letra: "E", texto: "ERRADO" }] : (q.opcoes || [])
     }));
     const prompt = `Você é um candidato de altíssimo desempenho (aprovado em Medicina e EsPCEx) e auditor de banca. Resolva cada questão abaixo SEM gabarito, com rigor e cálculo completo.
@@ -6663,7 +6734,8 @@ DIRETRIZES DE ELABORAÇÃO E AUDITORIA:
 - ${matriz}
 - ${specific}
 - Formato obrigatório: ${spec.formato}
-- TEXTO-BASE: se a questão tiver texto-base (reportagem, poema, trecho literário, carta, tirinha descrita, gráfico/tabela descritos), escreva-o COMPLETO em "texto_longo_banca" — sem resumir, sem cortar, sem reticências. "contexto" fica só para a situação curta ou [Figura: ...].
+- GRÁFICO: se a questão depender de um gráfico (curvas hormonais, cinemática, crescimento populacional, solubilidade, preços…), NÃO descreva o gráfico em texto e NÃO escreva "[Descrição do Gráfico]". Preencha "grafico" com dados numéricos coerentes com o cenário: {"tipo":"linha"|"barras"|"dispersao","titulo":"...","eixo_x":{"rotulo":"Dia do ciclo","unidade":"dias"},"eixo_y":{"rotulo":"Concentração","unidade":"u.a."},"series":[{"nome":"LH","pontos":[[1,5],[7,6],[13,20],[14,70],[15,15],[28,5]]}],"marcas":[{"x":14,"rotulo":"Ovulação"}]}. Para barras use "categorias":["A","B"] e "series":[{"nome":"...","valores":[1,2]}]. Até 5 séries e 40 pontos por série. Os valores do gráfico devem bater com o gabarito e a resolução.
+- TEXTO-BASE: se a questão tiver texto-base (reportagem, poema, trecho literário, carta, tirinha descrita, tabela descrita), escreva-o COMPLETO em "texto_longo_banca" — sem resumir, sem cortar, sem reticências. "contexto" fica só para a situação curta ou [Figura: ...].
 - "banca": só a instituição (ex.: "ENEM", "UFU", "PAS 2 UnB"), sem o formato entre parênteses.
 - Em "resolucao", use exatamente 4 camadas:
   1) Primeira linha: "GABARITO OFICIAL: [RESPOSTA]" (sem autocorreção no meio do texto)
@@ -6672,7 +6744,7 @@ DIRETRIZES DE ELABORAÇÃO E AUDITORIA:
   4) "BIZU DO ATLAS:" apenas quando houver atalho genuíno e seguro de prova.
 
 ESQUEMA JSON (a ordem dos campos É o processo — "planejamento" e "auditoria_calculo" vêm ANTES do enunciado):
-[{"banca":"...","materia":"...","assuntos":"...","tipo":"${spec.tipo}","nivel":"${nivel}","planejamento":{"etapas":["Etapa 1: ...","Etapa 2: ..."],"operadores":["(a) ..."],"armadilhas":["Distrator X: erro ..."]},"auditoria_calculo":"...","texto_longo_banca":"","contexto":"...","svg_figura":"","tabela_dados":null,"enunciado":"...","resolucao":"GABARITO OFICIAL: ...\n...","opcoes":[{"letra":"A","texto":"..."}],"correta":"A"}]`;
+[{"banca":"...","materia":"...","assuntos":"...","tipo":"${spec.tipo}","nivel":"${nivel}","planejamento":{"etapas":["Etapa 1: ...","Etapa 2: ..."],"operadores":["(a) ..."],"armadilhas":["Distrator X: erro ..."]},"auditoria_calculo":"...","texto_longo_banca":"","contexto":"...","svg_figura":"","tabela_dados":null,"grafico":null,"enunciado":"...","resolucao":"GABARITO OFICIAL: ...\n...","opcoes":[{"letra":"A","texto":"..."}],"correta":"A"}]`;
   }
 
   function showBanner(type, text) { const el = $("mgBanner"); if (el) { el.className = "mg-banner " + type; el.textContent = text; } }
@@ -7450,7 +7522,7 @@ QUESTÃO EM ANÁLISE: ${JSON.stringify({ contexto: q.contexto || "", enunciado: 
   function qSnap(q) {
     if (!q || !q.enunciado) return null;
     const img = String(q.imagem || ""); 
-    return { tipo: ["CE", "D", "SOMA"].includes(q.tipo) ? q.tipo : "MC", itens: Array.isArray(q.itens) ? q.itens : undefined, imagens: Array.isArray(q.imagens) ? q.imagens : undefined, contexto: q.contexto || "", texto_longo_banca: String(q.texto_longo_banca || "").slice(0, 4000), enunciado: q.enunciado, opcoes: (q.opcoes || []).map(o => ({ letra: o.letra, texto: o.texto })), correta: q.correta, resolucao: q.resolucao || "", tabela_dados: q.tabela_dados || null, imagem: img.length < 200000 ? img : "", materia: q.materia, assuntos: q.assuntos, nivel: q.nivel, banca: q.banca };
+    return { tipo: ["CE", "D", "SOMA"].includes(q.tipo) ? q.tipo : "MC", itens: Array.isArray(q.itens) ? q.itens : undefined, imagens: Array.isArray(q.imagens) ? q.imagens : undefined, contexto: q.contexto || "", texto_longo_banca: String(q.texto_longo_banca || "").slice(0, 4000), enunciado: q.enunciado, opcoes: (q.opcoes || []).map(o => ({ letra: o.letra, texto: o.texto })), correta: q.correta, resolucao: q.resolucao || "", tabela_dados: q.tabela_dados || null, grafico: q.grafico && typeof q.grafico === "object" ? q.grafico : undefined, imagem: img.length < 200000 ? img : "", materia: q.materia, assuntos: q.assuntos, nivel: q.nivel, banca: q.banca };
   }
   function snapFromText(e) {
     const lines = String(e.enunciado || "").split("\n"), opcoes = [], stem = [];
@@ -7697,6 +7769,7 @@ ${ex.length ? `\nPara você entender onde eu erro, aqui está ${ex.length > 1 ? 
     if (q.tabela_dados && Array.isArray(q.tabela_dados.cabecalhos)) {
       visualHtml += `<table class="mg-table"><thead><tr>${q.tabela_dados.cabecalhos.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${(q.tabela_dados.linhas || []).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     }
+    if (q.grafico && window.ftGraficoSVG) visualHtml += ftGraficoSVG(q.grafico);
     if (q.svg_figura) visualHtml += `<div class="mg-visual-box">${q.svg_figura}</div>`;
     if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(q.imagem || ""))) visualHtml += `<div class="mg-visual-box"><img src="${q.imagem}" alt="Figura da questão" style="max-width:100%; height:auto; border-radius:8px;"></div>`;
 
@@ -7730,6 +7803,7 @@ ${ex.length ? `\nPara você entender onde eu erro, aqui está ${ex.length > 1 ? 
         </div>
       </div>
       ${q.auditWarning ? `<div class="mg-audit-warn">🛡️ ${esc(q.auditWarning)}</div>` : ""}
+      ${q.texto_longo_banca && q.texto_longo_banca.trim() ? `<div class="mg-q-context mg-q-longo">${esc(q.texto_longo_banca)}</div>` : ""}
       ${q.contexto ? `<div class="mg-q-context">${esc(q.contexto)}</div>` : ""}
       ${visualHtml}
       <div class="mg-q-stem">${esc(q.enunciado)}</div>
@@ -7750,7 +7824,6 @@ ${ex.length ? `\nPara você entender onde eu erro, aqui está ${ex.length > 1 ? 
     newQuestions.forEach((q, offset) => {
       const idx = startIdx + offset, qNum = q.numDisplay || (idx + 1);
       if (q.areaBanner && q.areaBanner !== lastArea) { lastArea = q.areaBanner; const d = document.createElement("div"); d.className = "mg-area-divider"; d.textContent = lastArea; feed.appendChild(d); }
-      if (q.texto_longo_banca && q.texto_longo_banca.trim().length > 30 && q.texto_longo_banca !== lastLong) { lastLong = q.texto_longo_banca; const lt = document.createElement("div"); lt.className = "mg-long-text"; lt.textContent = lastLong; feed.appendChild(lt); }
       const qEl = buildQuestionCardElement(q, idx); feed.appendChild(qEl); renderMath(qEl);
       const cell = document.createElement("button");
       cell.type = "button"; cell.id = `mg_navcell_${idx}`; cell.className = "mg-nav-cell";
@@ -10598,7 +10671,7 @@ const FT12 = (() => {
         ${window.FT18 ? FT18.tools(q.bankHash, i) : ""}
       </div>
       ${q.texto_longo_banca ? `<div class="mg-q-context">${esc(q.texto_longo_banca)}</div>` : ""}
-      ${q.contexto ? `<div class="mg-q-context">${esc(q.contexto)}</div>` : ""}${tab}${img}
+      ${q.contexto ? `<div class="mg-q-context">${esc(q.contexto)}</div>` : ""}${tab}${q.grafico && window.ftGraficoSVG ? ftGraficoSVG(q.grafico) : ""}${img}
       <div class="mg-q-stem">${esc(q.enunciado)}</div>
       <div class="mg-opts">${optsOf(q).map(o => `<div class="mg-opt-row"><button type="button" class="mg-opt-btn" data-l="${esc(o.letra)}" onclick="FT12.pick(${i}, '${esc(o.letra)}')"><span class="mg-opt-letter">${esc(o.letra)}.</span><span class="mg-opt-text">${esc(o.texto)}</span></button></div>`).join("")}</div>
       <div class="ft12-qfoot"><button type="button" class="btn btn-primary btn-sm" id="ft12rev_${i}" onclick="FT12.reveal(${i})">👁 Ver correção</button><span class="muted-sm" id="ft12res_${i}"></span></div>
@@ -11707,6 +11780,7 @@ const FT17 = (() => {
       </div>
       ${q.texto_longo_banca ? `<div class="mg-q-context ft17-pre">${esc(q.texto_longo_banca)}</div>` : ""}
       ${q.contexto ? `<div class="mg-q-context ft17-pre">${esc(q.contexto)}</div>` : ""}
+      ${q.grafico && window.ftGraficoSVG ? ftGraficoSVG(q.grafico) : ""}
       ${tabelaHtml(q.tabela_dados)}
       <div class="mg-q-stem ft17-pre">${esc(q.enunciado || "")}</div>`;
     const stem = card.querySelector(".mg-q-stem");
