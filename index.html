@@ -12841,5 +12841,136 @@ const FT20 = (() => {
 window.FT20 = FT20;
 </script>
 
+<style id="ft-v21-design">
+/* ==========================================================================
+   FOCO TOTAL v21 — Repaginação visual (referências: FocusMate, StudyCards,
+   Mindspan). Cartões leves, bem arredondados, sombra suave, tipografia menor
+   e mais respiro. Só aparência: nenhuma função muda.
+   ========================================================================== */
+:root {
+  --ft21-r: 20px; --ft21-r-sm: 14px;
+  --ft21-shadow: 0 1px 2px rgba(17, 12, 46, .04), 0 10px 30px -14px rgba(91, 33, 182, .18);
+  --ft21-line: color-mix(in srgb, var(--border) 55%, transparent);
+  --ft21-tint: color-mix(in srgb, var(--primary) 9%, var(--surface));
+  --ft21-grad: linear-gradient(135deg, #6d28d9 0%, #8b5cf6 55%, #c084fc 100%);
+}
+body { font-size: 14.5px; line-height: 1.45; letter-spacing: -0.005em; }
+@media (max-width: 859px) { html { font-size: 15px; } body { font-size: 14px; } .grid-4 .stat-tile { padding: 10px 12px !important; } .stat-value { font-size: 1.1rem !important; } }
+
+/* Cartões */
+.card { border-radius: var(--ft21-r) !important; border: 1px solid var(--ft21-line) !important; box-shadow: var(--ft21-shadow) !important; padding: 18px !important; margin-bottom: 14px; }
+.card:hover { border-color: var(--ft21-line) !important; }
+@media (max-width: 859px) { .card { padding: 15px !important; margin-bottom: 12px; } }
+.card-header { margin-bottom: 10px !important; gap: 8px; }
+.card-title { font-size: .98rem !important; font-weight: 750 !important; letter-spacing: -0.02em; }
+.muted-sm { font-size: .78rem !important; line-height: 1.4; }
+h1 { letter-spacing: -0.03em; }
+
+/* Botões em pílula, mais finos */
+.btn { border-radius: 999px !important; font-size: .86rem; padding: 8px 16px; font-weight: 650; }
+.btn-sm { font-size: .78rem !important; padding: 6px 12px !important; }
+.btn-lg { font-size: .95rem !important; padding: 11px 20px !important; }
+.btn-primary { background: var(--ft21-grad) !important; border: 0 !important; box-shadow: 0 6px 16px -8px rgba(109, 40, 217, .7) !important; }
+
+/* Barras de progresso finas */
+.ft18-bar { height: 6px !important; border-radius: 99px !important; background: color-mix(in srgb, var(--primary) 10%, var(--border)) !important; }
+.ft18-bar i { border-radius: 99px; }
+
+/* Cabeçalho do celular: logo pequena e limpa no lugar da faixa preta */
+@media (max-width: 859px) {
+  .main-content::before { display: none !important; }
+  #ft21Top { display: flex; align-items: center; gap: 10px; padding: 2px 2px 12px; }
+  #ft21Top img { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 4px 12px -4px rgba(109, 40, 217, .5); }
+  #ft21Top .t { font-weight: 900; font-style: italic; letter-spacing: -.02em; font-size: 1.02rem; line-height: 1; }
+  #ft21Top .t span { background: var(--ft21-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #ft21Top .sub { font-size: .72rem; color: var(--text-muted); }
+  #ft21Top .chip { margin-left: auto; font-size: .78rem; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: var(--surface); box-shadow: var(--ft21-shadow); }
+}
+@media (min-width: 860px) { #ft21Top { display: none; } }
+
+/* Hero do Início: mais leve e compacto */
+#tab-inicio > .card:first-child { background: var(--ft21-grad) !important; padding: 20px 22px !important; box-shadow: 0 18px 40px -22px rgba(109, 40, 217, .8) !important; border: 0 !important; }
+#tab-inicio > .card:first-child h1 { font-size: 1.28rem !important; }
+#tab-inicio > .card:first-child p { font-size: .8rem !important; }
+#tab-inicio > .card:first-child .btn-primary { background: #fff !important; color: #5b21b6 !important; }
+@media (max-width: 859px) {
+  #tab-inicio > .card:first-child { padding: 18px !important; gap: 12px !important; }
+  #tab-inicio > .card:first-child .btn { padding: 9px 16px !important; font-size: .86rem !important; }
+}
+
+/* Indicadores do Início em blocos pequenos (2×2 no celular) */
+.stat-tile { border-radius: var(--ft21-r-sm) !important; border: 1px solid var(--ft21-line) !important; box-shadow: var(--ft21-shadow) !important; padding: 12px 14px !important; }
+.stat-label { font-size: .66rem !important; letter-spacing: .06em; color: var(--text-muted); }
+.stat-value { font-size: 1.25rem !important; }
+@media (max-width: 859px) { .grid-4 { grid-template-columns: 1fr 1fr !important; gap: 10px !important; margin-bottom: 12px; } }
+
+/* Linhas com ícone em "chip" colorido (próximo passo, desafios, hoje) */
+.ft19-passo, .ft20-des, .ft19-hoje { border-top: 0 !important; padding: 8px 0 !important; }
+.ft19-passo + .ft19-passo, .ft20-des + .ft20-des, .ft19-hoje + .ft19-hoje { border-top: 1px solid var(--ft21-line) !important; }
+.ft19-passo .ic, .ft20-des .ic { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 12px; font-size: 1.1rem !important; background: var(--ft21-tint); }
+.ft19-passo:nth-of-type(3n+1) .ic, .ft20-des:nth-of-type(4n+1) .ic { background: #ede9fe; }
+.ft19-passo:nth-of-type(3n+2) .ic, .ft20-des:nth-of-type(4n+2) .ic { background: #fce7f3; }
+.ft19-passo:nth-of-type(3n) .ic, .ft20-des:nth-of-type(4n+3) .ic { background: #dcfce7; }
+.ft20-des:nth-of-type(4n) .ic { background: #fef3c7; }
+[data-theme]:not([data-theme="light"]) .ft19-passo .ic, [data-theme]:not([data-theme="light"]) .ft20-des .ic { background: var(--ft21-tint) !important; }
+.ft19-passo b, .ft20-des b { font-size: .9rem; font-weight: 700; }
+.ft20-des .muted-sm, .ft19-passo .muted-sm { margin-top: 1px; }
+
+/* KPIs */
+.ft19-kpis > div { border-radius: var(--ft21-r-sm) !important; background: var(--ft21-tint) !important; padding: 10px 8px !important; }
+.ft19-kpis b { font-size: 1.15rem !important; }
+
+/* Cards do Banco e listas */
+.list-item { border-radius: var(--ft21-r-sm); }
+input, select, textarea { border-radius: 12px !important; }
+
+/* Barra inferior do celular: vidro claro, ativo em pílula suave */
+@media (max-width: 859px) {
+  nav.sidebar { background: color-mix(in srgb, var(--surface) 88%, transparent) !important; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 -8px 30px -18px rgba(76, 29, 149, .35) !important; border-top: 1px solid var(--ft21-line) !important; }
+  .ft19-gbtn { font-size: 1.15rem !important; min-height: 50px !important; color: var(--text-muted) !important; border-radius: 14px !important; }
+  .ft19-gbtn span { font-size: .6rem !important; font-weight: 600; }
+  .ft19-gbtn.active { background: var(--ft21-tint) !important; color: var(--primary) !important; box-shadow: none !important; }
+  .ft19-gbtn.active span { font-weight: 800; }
+}
+
+/* Janelas (modais) */
+.modal, .modal-box, #appModal .modal { border-radius: 24px !important; }
+.ft19-sheet-btn { border-radius: 16px !important; border: 1px solid var(--ft21-line) !important; box-shadow: var(--ft21-shadow); font-size: .9rem !important; }
+
+/* Desktop: conteúdo centralizado e com respiro */
+@media (min-width: 1200px) { .main-content > section.tab-panel { max-width: 1180px; margin-left: auto; margin-right: auto; } }
+</style>
+<script id="ft-v21-js">
+(() => {
+  // cabeçalho compacto no celular + ordem do Início (indicadores logo abaixo da saudação)
+  function topo() {
+    const main = document.querySelector(".main-content"); if (!main || document.getElementById("ft21Top")) return;
+    const logo = document.querySelector(".brand-logo");
+    const d = document.createElement("div"); d.id = "ft21Top";
+    d.innerHTML = `${logo ? `<img src="${logo.getAttribute("src")}" alt="">` : ""}<div><div class="t">FOCO <span>TOTAL</span></div><div class="sub" id="ft21Sub"></div></div><span class="chip" id="ft21Coins"></span>`;
+    main.prepend(d); atualizar();
+  }
+  function atualizar() {
+    try {
+      const p = (window.App && App.db && App.db.profile) || {};
+      const s = document.getElementById("ft21Sub"), c = document.getElementById("ft21Coins");
+      if (s) s.textContent = p.name ? `Olá, ${String(p.name).split(" ")[0]}` : "Seu objetivo é a aprovação";
+      if (c) c.textContent = `🪙 ${p.coins || 0}`;
+    } catch (e) {}
+  }
+  function ordem() {
+    const home = document.getElementById("tab-inicio"); if (!home) return;
+    const g = home.querySelector(":scope > .grid-4"), hero = home.querySelector(":scope > .card:first-child");
+    if (g && hero && hero.nextElementSibling !== g) hero.after(g);
+  }
+  function init() {
+    if (!window.App || !App._ft20) return setTimeout(init, 300);
+    topo(); ordem();
+    const rh = App.renderHome.bind(App); App.renderHome = function () { const r = rh(); try { ordem(); atualizar(); } catch (e) {} return r; };
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 1800)); else setTimeout(init, 1800);
+})();
+</script>
+
 </body>
 </html>
