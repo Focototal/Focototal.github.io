@@ -1698,7 +1698,7 @@ window.ftGraficoSVG = function (g) {
 #ftTrialBar button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: transparent; border: 0; color: #fff; font-size: 1rem; cursor: pointer; opacity: .8; }
 </style>
 <script id="ft-trial-js">
-/* Anúncio pequeno no topo com a contagem do teste VIP de 24 dias. Pode fechar; volta a aparecer no dia seguinte. */
+/* Anúncio pequeno no topo com a contagem do teste VIP de 14 dias. Pode fechar; volta a aparecer no dia seguinte. */
 window.ftTrialBanner = function () {
   try {
     let bar = document.getElementById("ftTrialBar");
@@ -1710,7 +1710,7 @@ window.ftTrialBanner = function () {
     if (fechadoHoje && dias > 3) { if (bar) bar.remove(); return; }
     const contato = `<a href="mailto:edcleyresolve@gmail.com?subject=Quero%20o%20VIP%20do%20Foco%20Total">Garantir meu VIP</a>`;
     let html, cls = "";
-    if (!t.ativo) { cls = "fim"; html = `Seu teste VIP de 24 dias terminou. Você continua no plano Grátis. ${contato}`; }
+    if (!t.ativo) { cls = "fim"; html = `Seu teste VIP de 14 dias terminou. Você continua no plano Grátis. ${contato}`; }
     else if (dias <= 1) { cls = "urg"; html = `👑 Último dia do seu VIP grátis! ${contato}`; }
     else { if (dias <= 5) cls = "urg"; html = `👑 VIP grátis liberado: faltam <b>${dias} dias</b> para o seu VIP acabar.${dias <= 5 ? " " + contato : ""}`; }
     if (!bar) { bar = document.createElement("div"); bar.id = "ftTrialBar"; bar.setAttribute("role", "status"); document.body.prepend(bar); }
@@ -8981,10 +8981,10 @@ const VipAdmin = (() => {
       }
 
       myPlan = profile.plan === "vip" ? "vip" : "free";
-      // Teste VIP: toda conta nova tem 24 dias de VIP completo a partir do primeiro login (criação do perfil)
+      // Teste VIP: toda conta nova tem 14 dias de VIP completo a partir do primeiro login (criação do perfil)
       window.FT_TRIAL = null;
       if (myPlan !== "vip" && !isAdminUser()) {
-        const ini = Date.parse(profile.created_at || "") || Date.now(), fim = ini + 24 * 86400000;
+        const ini = Date.parse(profile.created_at || "") || Date.now(), fim = ini + 14 * 86400000;
         window.FT_TRIAL = { inicio: ini, fim, ativo: Date.now() < fim };
         if (window.FT_TRIAL.ativo) myPlan = "vip";
       }
