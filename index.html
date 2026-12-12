@@ -2985,6 +2985,15 @@ const LofiGen = (() => {
 /* ==========================================================================
  5. MOTOR DE ÁUDIO: LOFI GERADO + CHUVA + RUÍDO + YOUTUBE (sob demanda)
  ========================================================================== */
+/* v26: com o app em segundo plano o navegador "dorme" os relógios → agenda o som bem mais à frente para não picotar */
+const ftAhead = (vis, hid) => (document.hidden ? hid : vis);
+document.addEventListener("visibilitychange", () => {
+  try {
+    const A = AudioEngine; if (!A.ctx) return;
+    if (A.lofi && A.lofi.playing && A.lofi.eng) A.lofi.eng.scheduleUntil(A.ctx.currentTime + ftAhead(3.5, 75));
+    if (A.rain && A.rain.playing) A.rainSchedule();
+  } catch (e) {}
+});
 const AudioEngine = {
  ctx: null, master: null, comp: null, duck: false, fadeFactor: 1, buffers: {},
  lofi: { playing: false, eng: null, gain: null, timer: null },
@@ -3102,8 +3111,8 @@ const AudioEngine = {
  if (A.lofi.playing || !A.ensureContext()) return;
  const g = A.ctx.createGain(); g.gain.value = 0; g.connect(A.master); g.gain.setTargetAtTime(Utils.vol(m.lofiVol), A.ctx.currentTime, 0.6);
  const eng = LofiGen.create(A.ctx, g, { mood: m.lofiMood, bpm: m.lofiBpm, layers: m.lofiLayers });
- eng.scheduleUntil(A.ctx.currentTime + 3.5);
- A.lofi = { playing: true, eng, gain: g, timer: setInterval(() => eng.scheduleUntil(A.ctx.currentTime + 3.5), 600) };
+ eng.scheduleUntil(A.ctx.currentTime + ftAhead(3.5, 75));
+ A.lofi = { playing: true, eng, gain: g, timer: setInterval(() => eng.scheduleUntil(A.ctx.currentTime + ftAhead(3.5, 75)), 600) };
  A.markActive(); A.renderState();
  },
  stopLofi() {
@@ -3159,7 +3168,7 @@ const AudioEngine = {
  },
  rainSchedule() {
  const A = AudioEngine, r = A.rain; if (!r.playing) return;
- const c = A.ctx, horizon = c.currentTime + 2.6, dens = 3 + App.db.music.rainIntensity * 0.2;
+ const c = A.ctx, horizon = c.currentTime + ftAhead(2.6, 40), dens = 3 + App.db.music.rainIntensity * 0.2;
  if (r.next < c.currentTime) r.next = c.currentTime + 0.05;
  while (r.next < horizon) { A.rainDrop(r.next); r.next += -Math.log(1 - Math.random()) / dens; }
  if (App.db.music.rainThunder) {
