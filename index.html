@@ -14251,5 +14251,34 @@ const FTAudioBG = (() => {
 window.FTAudioBG = FTAudioBG;
 </script>
 
+<script id="ft-importador">
+/* Importa pacotes de questões (imports/*.json) para o Banco. Só roda na conta do administrador, uma vez por pacote. */
+(function () {
+  async function rodar() {
+    try {
+      if (!(window.FT && FT.cloudReady && FT.cloudReady() && FT.rest)) return;
+      const tok = JSON.parse(localStorage.getItem("foco_total_vip_cloud_tokens_v1") || "null");
+      const email = String(tok && tok.user && tok.user.email || "").toLowerCase();
+      if (email !== "edcleyresolve@gmail.com") return;
+      const man = await (await fetch("imports/manifest.json", { cache: "no-store" })).json();
+      for (const nome of man.pacotes || []) {
+        const chave = "ft_import_ok_" + nome;
+        if (localStorage.getItem(chave)) continue;
+        const rows = await (await fetch("imports/" + nome, { cache: "no-store" })).json();
+        let ok = 0;
+        for (let i = 0; i < rows.length; i += 25) {
+          const lote = rows.slice(i, i + 25);
+          await FT.rest("ft_question_bank?on_conflict=hash", { method: "POST", body: lote, prefer: "resolution=ignore-duplicates,return=minimal" });
+          ok += lote.length;
+        }
+        localStorage.setItem(chave, new Date().toISOString());
+        if (window.UI) UI.toast(`📥 ${ok} questões do pacote ${nome} enviadas ao Banco.`);
+      }
+    } catch (e) { console.warn("[importador]", e); }
+  }
+  setTimeout(rodar, 9000);
+  setInterval(rodar, 120000);
+})();
+</script>
 </body>
 </html>
