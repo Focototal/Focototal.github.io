@@ -2080,6 +2080,7 @@ window.addEventListener("hashchange", function () { if (/(^|[#&])(access_token|e
  <div class="card-header"><span class="card-title" id="nowPlayingLabel">Nada tocando no momento</span>
  <button class="btn btn-sm" onclick="AudioEngine.toggleAll()">⏯ Tocar / pausar tudo</button></div>
  <label style="display:flex;gap:6px;align-items:center;font-size:.8rem;margin:4px 0;"><input type="checkbox" id="ft26AudioCompat" onchange="try{localStorage.setItem('ft26_audio_compat', this.checked ? '1' : '0')}catch(e){}; UI.toast('Recarregando o áudio…'); setTimeout(() => location.reload(), 600)"> 🔧 Modo compatível — use se a música não sair som neste aparelho (ela pode parar com a tela apagada)</label>
+ <div id="ft26BgStatus" style="font-size:.78rem;font-weight:700;margin:2px 0 4px;"></div>
  <p style="font-size:0.8rem;color:var(--text-muted);">🎧 Lofi, chuva e ruídos continuam tocando com o Chrome minimizado ou a tela apagada (controles na tela de bloqueio). O YouTube para em segundo plano por regra do próprio YouTube. Tudo funciona offline, exceto o YouTube.</p>
  <div class="field" style="margin-top:10px;"><label>Cenas prontas</label><div id="scenesRow" class="chips"></div></div>
  </div>
@@ -14020,6 +14021,98 @@ const FT26 = (() => {
   return { render, nova: () => form(null), editar, feita, amanha, adiarTodas, reabrir, excluir, aba: k => { aba = k; render(); }, pendentesHoje };
 })();
 window.FT26 = FT26;
+</script>
+
+<script id="ft-v26b-js">
+/* ===== FOCO TOTAL v26.4 — música estável em segundo plano =====
+   Com o app aberto, o som é gerado ao vivo. Em paralelo, o app grava um trecho de cada camada (lofi ~45 s, chuva 20 s,
+   ruído 12 s) como arquivo WAV. Ao sair do app, troca para esses arquivos tocando em repetição em <audio> comuns —
+   que o celular toca em segundo plano sem picotar, como um player de música. Ao voltar, retoma o som ao vivo. */
+const FTAudioBG = (() => {
+  const baked = {}, els = {}; let baking = false, ativo = false, tBake = null;
+  const A = () => (typeof AudioEngine !== "undefined" ? AudioEngine : null);
+  const vol = v => (typeof Utils !== "undefined" && Utils.vol) ? Utils.vol(v) : Math.pow((Number(v) || 0) / 100, 2);
+  function camadas() {
+    const E = A(); if (!E || !E.ctx || !window.App || !App.db) return {};
+    const m = App.db.music, out = {}, mv = m.masterVol;
+    if (E.lofi && E.lofi.playing) { let bpm = 0; try { bpm = Number((E.lofi.eng.info().match(/(\d+)\s*BPM/) || [])[1]) || 0; } catch (e) {} out.lofi = { mood: m.lofiMood, bpm, layers: m.lofiLayers, v: m.lofiVol, mv }; }
+    if (E.rain && E.rain.playing) out.rain = { v: m.rainVol, i: m.rainIntensity, mv };
+    if (E.noise && E.noise.playing) out.noise = { t: m.noiseType, v: m.noiseVol, mv };
+    return out;
+  }
+  function wav(buf) {
+    const ch = buf.numberOfChannels, sr = buf.sampleRate, n = buf.length, bytes = n * ch * 2, ab = new ArrayBuffer(44 + bytes), v = new DataView(ab);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + bytes, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, bytes, true);
+    const d = []; for (let c = 0; c < ch; c++) d.push(buf.getChannelData(c));
+    let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const x = Math.max(-1, Math.min(1, d[c][i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+    return new Blob([ab], { type: "audio/wav" });
+  }
+  async function render(tipo, c) {
+    const E = A(), sr = 22050;
+    let L = tipo === "lofi" ? (c.bpm ? Math.max(1, Math.round(45 / (240 / c.bpm))) * (240 / c.bpm) : 45) : tipo === "rain" ? 20 : 12;
+    const off = new OfflineAudioContext(2, Math.ceil(sr * L), sr);
+    const g = off.createGain(); g.gain.value = vol(c.mv) * vol(c.v) * (tipo === "noise" ? 0.8 : 1);
+    const comp = off.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 24; comp.ratio.value = 5; g.connect(comp); comp.connect(off.destination);
+    if (tipo === "lofi") { const eng = LofiGen.create(off, g, { mood: c.mood, bpm: c.bpm, layers: c.layers }); eng.scheduleUntil(L); }
+    if (tipo === "noise") { const src = off.createBufferSource(); src.buffer = E.getBuffer(c.t); src.loop = true; src.connect(g); src.start(0); }
+    if (tipo === "rain") {
+      const bed = off.createBufferSource(); bed.buffer = E.getBuffer("pink"); bed.loop = true; const lp = off.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900 + c.i * 25;
+      const bg = off.createGain(); bg.gain.value = 0.25 + c.i / 250; bed.connect(lp); lp.connect(bg); bg.connect(g); bed.start(0);
+      const dens = 3 + c.i * 0.2, drop = E.getBuffer("drop"); let t = 0.05;
+      while (t < L - 0.2) {
+        const src = off.createBufferSource(); src.buffer = drop; const bp = off.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 2000 + Math.random() * 5000; bp.Q.value = 1 + Math.random() * 3;
+        const ga = off.createGain(), a = 0.03 + Math.random() * 0.07; ga.gain.setValueAtTime(0, t); ga.gain.linearRampToValueAtTime(a, t + 0.003); ga.gain.exponentialRampToValueAtTime(0.0001, t + 0.04 + Math.random() * 0.08);
+        src.connect(bp); bp.connect(ga); ga.connect(g); src.start(t, Math.random() * 0.8, 0.15); t += -Math.log(1 - Math.random()) / dens;
+      }
+    }
+    return URL.createObjectURL(wav(await off.startRendering()));
+  }
+  async function gravar() {
+    if (baking || document.hidden) return; baking = true;
+    try {
+      const cs = camadas();
+      for (const [tipo, c] of Object.entries(cs)) {
+        const sig = JSON.stringify(c); if (baked[tipo] && baked[tipo].sig === sig) continue;
+        const url = await render(tipo, c);
+        if (JSON.stringify(camadas()[tipo] || null) !== sig) { URL.revokeObjectURL(url); continue; }
+        if (baked[tipo]) URL.revokeObjectURL(baked[tipo].url); baked[tipo] = { sig, url };
+      }
+    } catch (e) { console.warn("música em segundo plano:", e); }
+    finally { baking = false; }
+  }
+  const pronto = () => { const cs = camadas(), ks = Object.keys(cs); return ks.length > 0 && ks.every(k => baked[k] && baked[k].sig === JSON.stringify(cs[k])); };
+  function agendar() { clearTimeout(tBake); tBake = setTimeout(gravar, 1500); }
+  function sair() {
+    const E = A(); if (!E || E.ytPlaying || !pronto()) return;
+    const cs = Object.keys(camadas());
+    Promise.all(cs.map(k => { if (!els[k]) { els[k] = new Audio(); els[k].loop = true; els[k].setAttribute("playsinline", ""); document.body.appendChild(els[k]); } if (els[k].src !== baked[k].url) els[k].src = baked[k].url; return els[k].play(); }))
+      .then(() => {
+        ativo = true;
+        try { E.master.gain.setTargetAtTime(0, E.ctx.currentTime, 0.05); } catch (e) {}
+        try { if (E.bgEl && !E.bgEl.paused) E.bgEl.pause(); } catch (e) {}
+        setTimeout(() => { if (ativo && E.ctx.state === "running") E.ctx.suspend().catch(() => {}); }, 300);
+      }).catch(() => { Object.values(els).forEach(x => { try { x.pause(); } catch (e) {} }); ativo = false; });
+  }
+  function voltar() {
+    if (!ativo) return; ativo = false; const E = A();
+    try { E.ctx.resume().then(() => { try { E.applyMasterGain(true); } catch (e) {} if (E.bgMode && E.bgEl) E.bgEl.play().catch(() => {}); }); } catch (e) {}
+    Object.values(els).forEach(x => { try { x.pause(); } catch (e) {} });
+  }
+  function init() {
+    const E = A(); if (!E || typeof LofiGen === "undefined" || !window.App) return setTimeout(init, 500);
+    if (!window.OfflineAudioContext) return;
+    if (E.renderState && !E._ftBg) { const rs = E.renderState.bind(E); E.renderState = function () { const r = rs(); try { if (!document.hidden) agendar(); } catch (e) {} return r; }; E._ftBg = true; }
+    document.addEventListener("visibilitychange", () => { if (document.hidden) sair(); else voltar(); });
+    setInterval(() => { if (!document.hidden && Object.keys(camadas()).length && !pronto()) agendar(); }, 5000);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 1500)); else setTimeout(init, 1500);
+  setInterval(() => { const st = document.getElementById("ft26BgStatus"); if (!st) return; const tem = Object.keys(camadas()).length;
+    st.textContent = !tem ? "" : pronto() ? "✅ Pronto para tocar em segundo plano sem cortes" : "⏳ Preparando o som para o segundo plano… (alguns segundos)"; st.style.color = pronto() ? "var(--success)" : "var(--warning)"; }, 1500);
+  return { gravar, estado: () => ({ pronto: pronto(), ativo, baking }) };
+})();
+window.FTAudioBG = FTAudioBG;
 </script>
 
 </body>
