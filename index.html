@@ -1690,6 +1690,37 @@ window.ftGraficoSVG = function (g) {
 };
 </script>
 
+<style id="ft-trial-css">
+#ftTrialBar { position: sticky; top: 0; z-index: 9990; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 34px 6px 12px; font-size: .8rem; font-weight: 600; line-height: 1.25; text-align: center; color: #fff; background: linear-gradient(90deg, #7c3aed, #a855f7); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+#ftTrialBar.urg { background: linear-gradient(90deg, #ea580c, #f59e0b); }
+#ftTrialBar.fim { background: linear-gradient(90deg, #475569, #64748b); }
+#ftTrialBar a { color: #fff; text-decoration: underline; font-weight: 800; }
+#ftTrialBar button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: transparent; border: 0; color: #fff; font-size: 1rem; cursor: pointer; opacity: .8; }
+</style>
+<script id="ft-trial-js">
+/* Anúncio pequeno no topo com a contagem do teste VIP de 24 dias. Pode fechar; volta a aparecer no dia seguinte. */
+window.ftTrialBanner = function () {
+  try {
+    let bar = document.getElementById("ftTrialBar");
+    const t = window.FT_TRIAL;
+    if (!t) { if (bar) bar.remove(); return; }
+    const dias = Math.max(0, Math.ceil((t.fim - Date.now()) / 86400000));
+    const hoje = new Date().toISOString().slice(0, 10), chave = "ft_trial_fechado";
+    let fechadoHoje = false; try { fechadoHoje = localStorage.getItem(chave) === hoje; } catch (e) {}
+    if (fechadoHoje && dias > 3) { if (bar) bar.remove(); return; }
+    const contato = `<a href="mailto:edcleyresolve@gmail.com?subject=Quero%20o%20VIP%20do%20Foco%20Total">Garantir meu VIP</a>`;
+    let html, cls = "";
+    if (!t.ativo) { cls = "fim"; html = `Seu teste VIP de 24 dias terminou. Você continua no plano Grátis. ${contato}`; }
+    else if (dias <= 1) { cls = "urg"; html = `👑 Último dia do seu VIP grátis! ${contato}`; }
+    else { if (dias <= 5) cls = "urg"; html = `👑 VIP grátis liberado: faltam <b>${dias} dias</b> para o seu VIP acabar.${dias <= 5 ? " " + contato : ""}`; }
+    if (!bar) { bar = document.createElement("div"); bar.id = "ftTrialBar"; bar.setAttribute("role", "status"); document.body.prepend(bar); }
+    bar.className = cls;
+    bar.innerHTML = `<span>${html}</span><button type="button" aria-label="Fechar aviso">✕</button>`;
+    bar.querySelector("button").onclick = () => { try { localStorage.setItem(chave, hoje); } catch (e) {} bar.remove(); };
+  } catch (e) {}
+};
+setInterval(() => { if (window.FT_TRIAL) { window.FT_TRIAL.ativo = Date.now() < window.FT_TRIAL.fim; window.ftTrialBanner(); } }, 3600000);
+</script>
 </head>
 <body>
 <script id="ft-auth-callback">
@@ -8878,7 +8909,7 @@ const VipAdmin = (() => {
     applyGlobalConfigUI(admin);
 
     if (!tok || !tok.access_token || !tok.user?.id) {
-      myPlan = "free";
+      myPlan = "free"; window.FT_TRIAL = null; if (window.ftTrialBanner) ftTrialBanner();
       hideAccessBlock();
       return;
     }
@@ -8938,7 +8969,7 @@ const VipAdmin = (() => {
             last_seen_at: new Date().toISOString()
           })
         });
-        profile = { status: initialStatus };
+        profile = { status: initialStatus, plan: "free", created_at: new Date().toISOString() };
         logEvent("novo_cadastro", email, `Status inicial: ${initialStatus}`, tok);
       } else {
         // Atualiza user_id (caso tenha sido pré-autorizado) e last_seen_at
@@ -8950,6 +8981,14 @@ const VipAdmin = (() => {
       }
 
       myPlan = profile.plan === "vip" ? "vip" : "free";
+      // Teste VIP: toda conta nova tem 24 dias de VIP completo a partir do primeiro login (criação do perfil)
+      window.FT_TRIAL = null;
+      if (myPlan !== "vip" && !isAdminUser()) {
+        const ini = Date.parse(profile.created_at || "") || Date.now(), fim = ini + 24 * 86400000;
+        window.FT_TRIAL = { inicio: ini, fim, ativo: Date.now() < fim };
+        if (window.FT_TRIAL.ativo) myPlan = "vip";
+      }
+      if (window.ftTrialBanner) ftTrialBanner();
       if (window.MG && MG.updatePlanBadge) MG.updatePlanBadge();
       if (profile.status === "blocked") {
         showAccessBlock("🚫", "Acesso Suspenso", "Sua conta foi bloqueada pelo administrador. Entre em contato com o suporte.");
