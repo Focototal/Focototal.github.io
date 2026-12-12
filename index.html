@@ -5848,7 +5848,7 @@ const MG = (() => {
     return cfg;
   }
 
-  function flashFallbackOn() { return lsGet("mg_v10_flash_fallback", "1") === "1"; }
+  function flashFallbackOn() { return true; } // sempre ligado (decisão do Lucca)
   function setFlashFallback(on) { lsSet("mg_v10_flash_fallback", on ? "1" : "0"); }
   let flashNoticeShown = false;
   function geminiCandidates(models, nivel, forceFlash = false) {
@@ -6026,7 +6026,7 @@ ${buildMasterPrompt(spec, isEx, nivel)}\nResponda APENAS com o array JSON conten
   }
 
   /* ===== Fila de pré-geração (enquanto você estuda) ===== */
-  function pregenOn() { return lsGet("mg_v10_pregen", "0") === "1"; }
+  function pregenOn() { return true; } // sempre ligado (decisão do Lucca)
   function setPregen(on) { lsSet("mg_v10_pregen", on ? "1" : "0"); if (window.UI) UI.toast(on ? "📥 Pré-geração ligada: enquanto o cronômetro roda, o app prepara questões das suas últimas combinações." : "Pré-geração desligada."); }
   function rememberCombo(c) {
     const list = loadJson("mg_v10_combos", []).filter(x => !(x.banca === c.banca && x.materia === c.materia && x.nivel === c.nivel));
@@ -8015,8 +8015,6 @@ ${ex.length ? `\nPara você entender onde eu erro, aqui está ${ex.length > 1 ? 
       <p class="muted-sm" style="margin-bottom:10px;">As chaves ficam salvas <strong>somente neste navegador</strong> e vão apenas em cabeçalhos HTTP (nunca na URL).</p>
       <div id="mgCfgGemini" style="display:${prov === "gemini" ? "flex" : "none"}; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
         <input type="password" id="mgConfigApiKeyInput" placeholder="Chave do Google AI Studio (AIzaSy...)" style="flex:1; min-width:220px;" value="${esc(getApiKey())}">
-        <label style="display:flex; gap:8px; align-items:flex-start; font-size:.84rem; width:100%; cursor:pointer;"><input type="checkbox" style="margin-top:3px; accent-color:var(--primary);" ${flashFallbackOn() ? "checked" : ""} onchange="MG.setFlashFallback(this.checked)"> <span><b>Usar Flash quando o Pro estiver sem cota</b><br><span class="muted-sm">O Médio e o Difícil tentam sempre o Pro primeiro. Sem cota, entra o <b>Modo Flash Turbo</b>: raciocínio máximo, questão difícil feita em 3 passos (planejar → resolver → redigir) e auditoria cega dupla.</span></span></label>
-        <label style="display:flex; gap:8px; align-items:flex-start; font-size:.84rem; width:100%; cursor:pointer;"><input type="checkbox" style="margin-top:3px; accent-color:var(--primary);" ${pregenOn() ? "checked" : ""} onchange="MG.setPregen(this.checked)"> <span><b>📥 Pré-gerar questões enquanto estudo</b><br><span class="muted-sm">Com o cronômetro rodando, prepara aos poucos (até 24/dia) questões das suas últimas combinações de banca, matéria e nível e guarda no Banco. No simulado, elas saem na hora.</span></span></label>
       </div>
       <div id="mgCfgClaude" style="display:${prov === "claude" ? "flex" : "none"}; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
         <input type="password" id="mgConfigClaudeKeyInput" placeholder="Chave da API Claude (sk-ant-...)" style="flex:1; min-width:220px;" value="${esc(getClaudeKey())}">
