@@ -12972,5 +12972,277 @@ input, select, textarea { border-radius: 12px !important; }
 })();
 </script>
 
+<style id="ft-v22-css">
+/* ===== FOCO TOTAL v22 — Painel em blocos (estilo FocusMate / Pazzei) ===== */
+#ft22Dash, #ft22Perf { display:grid; gap:14px; margin-bottom:14px; }
+#ft22Dash { grid-template-columns: repeat(12, minmax(0,1fr)); }
+.ft22-w { background:var(--surface); border:1px solid var(--ft21-line, var(--border)); border-radius:22px; box-shadow:var(--ft21-shadow, 0 8px 24px -14px rgba(0,0,0,.2)); padding:16px; min-width:0; position:relative; overflow:hidden; }
+.ft22-h { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.ft22-h b { font-size:.92rem; letter-spacing:-.01em; }
+.ft22-h small, .ft22-sub { font-size:.74rem; color:var(--text-muted); }
+.c-hero { grid-column: span 8; padding:0; display:grid; grid-template-columns: 1.2fr 1fr; color:#fff; border:0; background: linear-gradient(135deg, #6d28d9 0%, #a855f7 55%, #f472b6 100%); }
+.c-hero .l { padding:20px; display:flex; flex-direction:column; gap:6px; position:relative; }
+.c-hero .l h2 { font-size:1.35rem; line-height:1.15; letter-spacing:-.03em; }
+.c-hero .l p { font-size:.82rem; opacity:.85; }
+.c-hero .l .btn { align-self:flex-start; margin-top:auto; background:#fff !important; color:#6d28d9 !important; box-shadow:none !important; }
+.c-hero .art { position:absolute; right:10px; bottom:6px; font-size:3.2rem; opacity:.9; filter: drop-shadow(0 6px 12px rgba(0,0,0,.25)); }
+.c-hero .cal { background:rgba(255,255,255,.16); backdrop-filter: blur(8px); margin:12px; border-radius:16px; padding:10px; }
+.cal-h { display:flex; justify-content:space-between; font-size:.75rem; font-weight:700; margin-bottom:6px; text-transform:capitalize; }
+.cal-g { display:grid; grid-template-columns: repeat(7,1fr); gap:3px; text-align:center; font-size:.68rem; }
+.cal-g .dw { opacity:.75; font-weight:700; }
+.cal-g .d { padding:4px 0; border-radius:8px; position:relative; }
+.cal-g .d.on::after { content:""; position:absolute; left:50%; bottom:1px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:#fde047; }
+.cal-g .d.hj { background:#fff; color:#6d28d9; font-weight:800; }
+.cal-g .d.dd { outline:2px solid #fde047; }
+.c-tasks { grid-column: span 4; grid-row: span 2; display:flex; flex-direction:column; }
+.c-week { grid-column: span 5; } .c-ring { grid-column: span 3; text-align:center; }
+.c-level { grid-column: span 4; } .c-pomo { grid-column: span 4; background: linear-gradient(160deg, #fef3c7, #fde68a 60%, #fcd34d); border:0; color:#713f12; }
+.c-streak { grid-column: span 8; }
+.c-next, .c-desaf { grid-column: span 6; }
+.c-next > .card, .c-desaf > .card { box-shadow:none !important; border:0 !important; padding:0 !important; margin:0 !important; background:transparent !important; }
+@media (max-width: 1100px) { .c-hero { grid-column: span 12; } .c-tasks { grid-column: span 12; grid-row:auto; } .c-week { grid-column: span 7; } .c-ring { grid-column: span 5; } .c-level, .c-pomo { grid-column: span 6; } .c-streak, .c-next, .c-desaf { grid-column: span 12; } }
+@media (max-width: 700px) {
+  #ft22Dash { grid-template-columns: repeat(2, minmax(0,1fr)); gap:10px; }
+  .c-hero { grid-column: span 2; grid-template-columns: 1fr; } .c-hero .cal { margin:0 12px 12px; } .c-hero .art { top:12px; bottom:auto; font-size:2.4rem; }
+  .c-week, .c-tasks, .c-streak, .c-next, .c-desaf, .c-level { grid-column: span 2; }
+  .c-ring, .c-pomo { grid-column: span 1; }
+  .c-hero{order:1}.c-tasks{order:2}.c-week{order:3}.c-ring{order:4}.c-pomo{order:5}.c-level{order:6}.c-next{order:7}.c-desaf{order:8}.c-streak{order:9}
+  .ring { width:100px; height:100px; } .pomo-t { font-size:1.6rem; }
+  .ft22-w { padding:14px; border-radius:20px; }
+}
+/* gráfico de barras */
+.bars { display:flex; align-items:flex-end; gap:8px; height:120px; padding-top:8px; position:relative; }
+.bars .goal { position:absolute; left:0; right:0; border-top:1.5px dashed color-mix(in srgb, var(--primary) 45%, transparent); }
+.bars .goal span { position:absolute; right:0; top:-15px; font-size:.62rem; color:var(--text-muted); }
+.bars .b { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end; }
+.bars .b i { width:100%; max-width:22px; border-radius:99px; background: color-mix(in srgb, var(--primary) 16%, var(--surface)); position:relative; min-height:6px; }
+.bars .b i.ok { background: linear-gradient(180deg, #34d399, #10b981); } .bars .b i.part { background: linear-gradient(180deg, #a78bfa, #7c3aed); }
+.bars .b small { font-size:.64rem; color:var(--text-muted); } .bars .b.hj small { color:var(--primary); font-weight:800; }
+/* anel */
+.ring { --v:0; width:118px; height:118px; margin:4px auto 6px; border-radius:50%; display:grid; place-items:center;
+  background: radial-gradient(closest-side, var(--surface) 76%, transparent 77% 100%), conic-gradient(#10b981 calc(var(--v) * 1%), color-mix(in srgb, #10b981 14%, var(--border)) 0); }
+.ring b { font-size:1.55rem; display:block; line-height:1; } .ring small { font-size:.66rem; color:var(--text-muted); }
+/* tarefas */
+.tk { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--ft21-line, var(--border)); }
+.tk input[type=checkbox] { width:18px; height:18px; accent-color: var(--primary); flex:0 0 18px; }
+.tk .tt { flex:1; min-width:0; font-size:.86rem; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tk .tag { font-size:.66rem; padding:2px 8px; border-radius:99px; background: color-mix(in srgb, var(--primary) 10%, var(--surface)); white-space:nowrap; }
+.tk-add { display:flex; gap:6px; margin-top:auto; padding-top:10px; } .tk-add input { flex:1; min-width:0; font-size:.84rem; padding:8px 12px; }
+/* nível */
+.lv { display:flex; align-items:center; gap:14px; }
+.lv .badge-lv { width:64px; height:64px; border-radius:20px; display:grid; place-items:center; background: linear-gradient(135deg, #6d28d9, #a855f7); color:#fff; flex:0 0 64px; box-shadow:0 10px 22px -12px #6d28d9; }
+.lv .badge-lv b { font-size:1.4rem; line-height:1; } .lv .badge-lv small { font-size:.58rem; opacity:.85; display:block; }
+.lv .xp { flex:1; } .lv .xp .ft18-bar { margin:6px 0 4px; }
+.mini { display:grid; grid-template-columns: repeat(3,1fr); gap:8px; margin-top:12px; }
+.mini div { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); border-radius:14px; padding:8px; text-align:center; }
+.mini b { display:block; font-size:1rem; } .mini small { font-size:.62rem; color:var(--text-muted); }
+/* pomodoro */
+.c-pomo .ft22-h b, .c-pomo .ft22-sub { color:#713f12; }
+.pomo-t { font-size:2rem; font-weight:900; letter-spacing:-.03em; text-align:center; margin:6px 0; }
+.pomo-ic { text-align:center; font-size:2rem; }
+.c-pomo select { width:100%; font-size:.8rem; padding:6px 10px; background:rgba(255,255,255,.7); border:0; }
+.c-pomo .btn { width:100%; margin-top:8px; background:#fff !important; color:#92400e !important; box-shadow:none !important; }
+/* sequência (mapa de calor estilo GitHub) */
+.heat { display:grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap:3px; overflow-x:auto; padding-bottom:4px; }
+.heat i { width:14px; height:14px; border-radius:4px; background: color-mix(in srgb, var(--primary) 7%, var(--border)); }
+.heat i.l1 { background:#ddd6fe; } .heat i.l2 { background:#a78bfa; } .heat i.l3 { background:#7c3aed; } .heat i.l4 { background:#4c1d95; } .heat i.fut { visibility:hidden; }
+.heat-leg { display:flex; align-items:center; gap:4px; font-size:.64rem; color:var(--text-muted); margin-top:6px; justify-content:flex-end; }
+.heat-leg i { width:10px; height:10px; border-radius:3px; display:inline-block; }
+/* esconde o Início antigo que foi substituído pelo painel */
+body.ft22-on #tab-inicio > .card:first-child, body.ft22-on #tab-inicio > .grid-4 { display:none !important; }
+#ft22Mais { display:flex; align-items:center; gap:8px; margin:6px 2px 10px; font-size:.8rem; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; }
+#ft22Mais::after { content:""; flex:1; height:1px; background: var(--ft21-line, var(--border)); }
+
+/* ===== Painel de Desempenho (estilo Pazzei) ===== */
+#ft22Perf { grid-template-columns: repeat(12, minmax(0,1fr)); }
+.p-kpi { grid-column: span 12; display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; }
+.p-kpi > div { display:flex; align-items:center; gap:10px; background: var(--surface); border:1px solid var(--ft21-line, var(--border)); border-radius:18px; padding:12px; box-shadow:var(--ft21-shadow); }
+.p-kpi .ic { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:1.1rem; flex:0 0 40px; }
+.p-kpi b { font-size:1.2rem; display:block; line-height:1.1; } .p-kpi small { font-size:.68rem; color:var(--text-muted); }
+.p-dif { grid-column: span 4; } .p-heat { grid-column: span 8; } .p-ass { grid-column: span 5; } .p-evo { grid-column: span 7; }
+@media (max-width: 1000px) { .p-dif, .p-heat, .p-ass, .p-evo { grid-column: span 12; } .p-kpi { grid-template-columns: repeat(2, 1fr); } }
+.dif-row { display:grid; grid-template-columns: 56px 1fr 92px; gap:8px; align-items:center; font-size:.8rem; padding:6px 0; }
+.dif-row .ft18-bar { height:10px !important; }
+.hm { overflow-x:auto; }
+.hm table { border-collapse:separate; border-spacing:3px; width:100%; font-size:.7rem; }
+.hm th { font-weight:700; color:var(--text-muted); text-align:center; white-space:nowrap; padding:2px 4px; }
+.hm th.m { text-align:left; color:var(--text); max-width:110px; overflow:hidden; text-overflow:ellipsis; }
+.hm td { text-align:center; border-radius:8px; padding:7px 2px; font-weight:700; min-width:42px; }
+.hm td.v0 { background: color-mix(in srgb, var(--border) 50%, transparent); color:var(--text-muted); font-weight:500; }
+.hm-leg { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; font-size:.66rem; color:var(--text-muted); align-items:center; }
+.hm-leg i { width:22px; height:8px; border-radius:4px; display:inline-block; }
+.as-row { display:grid; grid-template-columns: 10px 1fr auto; gap:8px; align-items:center; padding:7px 0; border-bottom:1px solid var(--ft21-line, var(--border)); font-size:.8rem; }
+.as-row .dot { width:9px; height:9px; border-radius:50%; } .as-row b { font-size:.8rem; }
+.evo svg { width:100%; height:150px; display:block; }
+</style>
+<script id="ft-v22-js">
+const FT22 = (() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const DIA = 86400000;
+  const loadJ = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } };
+  const nota = x => typeof x.nota === "number" ? x.nota : (x.ok ? 1 : 0);
+  const heat = p => p === null ? "" : p >= .8 ? "#16a34a" : p >= .6 ? "#84cc16" : p >= .4 ? "#facc15" : p >= .2 ? "#fb923c" : "#ef4444";
+  const heatTx = p => p >= .4 && p < .8 ? "#1f2937" : "#fff";
+
+  /* ============ INÍCIO EM PAINEL ============ */
+  function calendario(db, today) {
+    const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+    const first = new Date(y, m, 1).getDay(), dias = new Date(y, m + 1, 0).getDate(), t = App.dayTotals();
+    const dd = new Set(db.ddays.map(d => d.date));
+    let h = ["D", "S", "T", "Q", "Q", "S", "S"].map(x => `<span class="dw">${x}</span>`).join("");
+    for (let i = 0; i < first; i++) h += `<span></span>`;
+    for (let d = 1; d <= dias; d++) {
+      const ds = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      h += `<span class="d ${ds === today ? "hj" : ""} ${(t[ds] || 0) > 0 ? "on" : ""} ${dd.has(ds) ? "dd" : ""}" title="${dd.has(ds) ? "D-Day" : ""}">${d}</span>`;
+    }
+    return `<div class="cal-h"><span>${now.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</span><span>• estudou</span></div><div class="cal-g">${h}</div>`;
+  }
+  function semana(db, today) {
+    const t = App.dayTotals(), goal = db.goals.dailyMin || 1, out = [];
+    for (let i = 6; i >= 0; i--) { const ds = Utils.addDays(today, -i); out.push({ ds, min: Math.round((t[ds] || 0) / 60000), dw: ["D", "S", "T", "Q", "Q", "S", "S"][Utils.parseDate(ds).getDay()] }); }
+    const max = Math.max(goal, ...out.map(x => x.min), 1), tot = out.reduce((a, x) => a + x.min, 0);
+    return `<div class="ft22-h"><b>📊 Produtividade da semana</b><small>${Math.floor(tot / 60)}h${String(tot % 60).padStart(2, "0")} no total</small></div>
+      <div class="bars"><div class="goal" style="bottom:${Math.round(goal / max * 100)}%"><span>meta ${goal}′</span></div>
+      ${out.map(x => `<div class="b ${x.ds === today ? "hj" : ""}" title="${x.min} min"><i class="${x.min >= goal ? "ok" : x.min > 0 ? "part" : ""}" style="height:${Math.max(5, Math.round(x.min / max * 100))}%"></i><small>${x.dw}</small></div>`).join("")}</div>`;
+  }
+  function tarefas(db, today) {
+    const lista = db.tasks.filter(x => App.taskApplies(x, today)).map(x => ({ x, done: App.taskDone(x, today) })).sort((a, b) => a.done - b.done).slice(0, 7);
+    const pend = lista.filter(l => !l.done).length;
+    return `<div class="ft22-h"><b>✅ Tarefas de hoje</b><small>${pend} pendente${pend === 1 ? "" : "s"}</small></div>
+      ${lista.length ? lista.map(({ x, done }) => { const s = App.getSubject(x.subjectId) || {}; return `<label class="tk" style="${done ? "opacity:.5" : ""}"><input type="checkbox" ${done ? "checked" : ""} onchange="App.toggleTask('${esc(x.id)}')"><span class="tt" style="${done ? "text-decoration:line-through" : ""}">${esc(x.title)}</span><span class="tag" style="border-left:3px solid ${esc(s.color || "#7c3aed")}">${esc((s.emoji || "") + " " + (s.name || ""))}</span></label>`; }).join("") : `<p class="ft22-sub" style="padding:10px 0;">Nenhuma tarefa para hoje. Adicione abaixo. 🎯</p>`}
+      <div class="tk-add"><input id="ft22TkIn" placeholder="Nova tarefa para hoje…" maxlength="160" onkeydown="if(event.key==='Enter')FT22.addTask()"><button class="btn btn-primary btn-sm" onclick="FT22.addTask()">+</button></div>`;
+  }
+  function addTask() {
+    const inp = $("ft22TkIn"), title = (inp.value || "").trim().slice(0, 160); if (!title) return;
+    const sub = App.db.subjects.find(s => s.id === App.db.timerPrefs.subjectId && !s.archived) || App.db.subjects.find(s => !s.archived);
+    App.db.tasks.push({ id: Utils.uid(), title, subjectId: sub ? sub.id : App.db.subjects[0].id, repeat: "none", weekdays: [], doneDates: [] });
+    Storage.set(App.db); if (App.renderTasks) App.renderTasks(); App.renderHome(); UI.toast("✅ Tarefa adicionada.");
+  }
+  function nivel(db) {
+    const totMin = Math.round(Object.values(App.dayTotals()).reduce((a, b) => a + b, 0) / 60000);
+    const qs = loadJ("mg_v10_hist", []).reduce((a, h) => a + (Array.isArray(h.itens) ? h.itens.length : 0), 0);
+    const xp = totMin + qs * 5, lv = Math.floor(Math.sqrt(xp / 60)) + 1, base = Math.pow(lv - 1, 2) * 60, prox = Math.pow(lv, 2) * 60;
+    const st = App.streakInfo();
+    return `<div class="ft22-h"><b>⭐ Seu nível</b><small>XP = minutos + 5 por questão</small></div>
+      <div class="lv"><div class="badge-lv"><div><small>NÍVEL</small><b>${lv}</b></div></div>
+        <div class="xp"><b style="font-size:.9rem">${xp.toLocaleString("pt-BR")} XP</b><div class="ft18-bar"><i style="width:${Math.round((xp - base) / (prox - base) * 100)}%;background:linear-gradient(90deg,#7c3aed,#c084fc)"></i></div><span class="ft22-sub">faltam ${(prox - xp).toLocaleString("pt-BR")} XP para o nível ${lv + 1}</span></div></div>
+      <div class="mini"><div><b>🔥 ${st.cur}</b><small>dias seguidos</small></div><div><b>📝 ${qs}</b><small>questões</small></div><div><b>⏱ ${Math.round(totMin / 60)}h</b><small>estudadas</small></div></div>`;
+  }
+  function pomodoro(db) {
+    const p = db.timerPrefs, live = db.activeSession;
+    const subs = db.subjects.filter(s => !s.archived);
+    return `<div class="ft22-h"><b>🍅 Pomodoro</b><span class="ft22-sub">${live ? "em andamento" : "foco"}</span></div>
+      <div class="pomo-ic">⏳</div><div class="pomo-t">${live ? "▶ ativo" : String(p.pomoWorkMin || 25).padStart(2, "0") + ":00"}</div>
+      ${live ? "" : `<select onchange="App.db.timerPrefs.subjectId=this.value;Storage.set(App.db)">${subs.map(s => `<option value="${esc(s.id)}" ${s.id === p.subjectId ? "selected" : ""}>${esc(s.emoji + " " + s.name)}</option>`).join("")}</select>`}
+      <button class="btn btn-sm" onclick="FT22.pomo()">${live ? "Ver cronômetro" : "Começar"}</button>`;
+  }
+  function pomo() {
+    const db = App.db;
+    if (!db.activeSession) { db.timerPrefs.mode = "pomodoro"; Storage.set(db); App.switchTab("estudar"); setTimeout(() => { try { App.startTimer(); } catch (e) {} }, 250); }
+    else App.switchTab("estudar");
+  }
+  function sequencia(today) {
+    const t = App.dayTotals(), semanas = 17, ini = Utils.addDays(today, -(semanas * 7 - 1) - Utils.parseDate(today).getDay());
+    let h = "", dias = 0;
+    for (let i = 0; i < semanas * 7 + 7; i++) {
+      const ds = Utils.addDays(ini, i); if (ds > today) { h += `<i class="fut"></i>`; continue; }
+      const m = (t[ds] || 0) / 60000; if (m > 0) dias++;
+      h += `<i class="${m >= 240 ? "l4" : m >= 120 ? "l3" : m >= 45 ? "l2" : m > 0 ? "l1" : ""}" title="${ds}: ${Math.round(m)} min"></i>`;
+    }
+    return `<div class="ft22-h"><b>🔥 Constância (${semanas} semanas)</b><small>${dias} dias com estudo</small></div><div class="heat">${h}</div>
+      <div class="heat-leg">menos <i style="background:color-mix(in srgb,var(--primary) 7%,var(--border))"></i><i style="background:#ddd6fe"></i><i style="background:#a78bfa"></i><i style="background:#7c3aed"></i><i style="background:#4c1d95"></i> mais</div>`;
+  }
+  function renderDash() {
+    const home = $("tab-inicio"); if (!home || !App.db) return;
+    const db = App.db, today = Utils.todayStr(), t = App.dayTotals(), ms = t[today] || 0, goal = db.goals.dailyMin || 1;
+    const hr = new Date().getHours(), greet = hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite";
+    const pend = db.tasks.filter(x => App.taskApplies(x, today) && !App.taskDone(x, today)).length;
+    const next = db.ddays.filter(d => d.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+    const pct = Math.min(100, Math.round(ms / 60000 / goal * 100));
+    const px = $("ft19Prox"), ds = $("ft20Desaf"); [px, ds].forEach(e => e && e.remove()); // guarda antes de redesenhar
+    let dash = $("ft22Dash");
+    if (!dash) { dash = document.createElement("div"); dash.id = "ft22Dash"; home.prepend(dash); document.body.classList.add("ft22-on"); }
+    dash.innerHTML = `
+      <div class="ft22-w c-hero"><div class="l"><span class="art">${esc(db.profile.avatar || "🦉")}</span>
+        <h2>${greet},<br>${esc(String(db.profile.name || "Estudante").split(" ")[0])}!</h2>
+        <p>${pend ? `Você tem ${pend} tarefa${pend > 1 ? "s" : ""} para hoje.` : "Sem tarefas pendentes hoje."}${next ? ` ${esc(next.title)}: D-${Utils.daysBetween(today, next.date)}.` : ""}</p>
+        <button class="btn btn-sm" onclick="App.switchTab('estudar')">▶ Iniciar estudo</button></div>
+        <div class="cal">${calendario(db, today)}</div></div>
+      <div class="ft22-w c-tasks">${tarefas(db, today)}</div>
+      <div class="ft22-w c-week">${semana(db, today)}</div>
+      <div class="ft22-w c-ring"><div class="ft22-h"><b>🎯 Meta de hoje</b></div><div class="ring" style="--v:${pct}"><div><b>${pct}%</b><small>${Math.floor(ms / 60000)} de ${goal} min</small></div></div><span class="ft22-sub">${pct >= 100 ? "Meta batida! 🎉" : `faltam ${Math.max(0, goal - Math.floor(ms / 60000))} min`}</span></div>
+      <div class="ft22-w c-level">${nivel(db)}</div>
+      <div class="ft22-w c-pomo">${pomodoro(db)}</div>
+      <div class="ft22-w c-next" id="ft22Next"></div>
+      <div class="ft22-w c-desaf" id="ft22Desaf"></div>
+      <div class="ft22-w c-streak">${sequencia(today)}</div>`;
+    // reaproveita os cards existentes (próximo passo, desafios) dentro do painel
+    if (px) $("ft22Next").appendChild(px); else $("ft22Next").remove();
+    if (ds) $("ft22Desaf").appendChild(ds); else $("ft22Desaf").remove();
+    const f18 = $("ft18Home"); if (f18 && f18.previousElementSibling !== dash) dash.after(f18);
+    if (!$("ft22Mais")) { const m = document.createElement("div"); m.id = "ft22Mais"; m.textContent = "Mais do seu painel"; (f18 || dash).after(m); }
+  }
+
+  /* ============ DESEMPENHO (estilo Pazzei) ============ */
+  function renderPerf() {
+    const tab = $("tab-estatisticas"); if (!tab) return;
+    const hist = loadJ("mg_v10_hist", []), it = [];
+    hist.forEach(h => { if (Array.isArray(h.itens)) h.itens.forEach(x => it.push({ ...x, at: h.at })); });
+    const n = it.length, acc = n ? it.reduce((a, x) => a + nota(x), 0) / n : null;
+    const sims = hist.filter(h => !h.avulso).length;
+    const semIni = Date.now() - 7 * DIA, sem = it.filter(x => x.at >= semIni);
+    // por nível
+    const nv = { facil: { t: 0, ok: 0 }, medio: { t: 0, ok: 0 }, dificil: { t: 0, ok: 0 } };
+    it.forEach(x => { const k = nv[x.n] ? x.n : "medio"; nv[k].t++; nv[k].ok += nota(x); });
+    // mapa de calor: matéria × últimas 6 semanas
+    const W = 6, agora = Date.now(), mats = {};
+    it.forEach(x => { const w = Math.floor((agora - x.at) / (7 * DIA)); if (w >= W) return; const m = x.m || "Geral"; mats[m] = mats[m] || Array.from({ length: W }, () => ({ t: 0, ok: 0 })); mats[m][W - 1 - w].t++; mats[m][W - 1 - w].ok += nota(x); });
+    const linhas = Object.entries(mats).sort((a, b) => b[1].reduce((s, c) => s + c.t, 0) - a[1].reduce((s, c) => s + c.t, 0)).slice(0, 10);
+    // assuntos
+    const ass = {}; it.forEach(x => { const k = String(x.a || "Geral").split(/\s*[:—–]\s*/)[0] + "|" + (x.m || ""); ass[k] = ass[k] || { t: 0, ok: 0 }; ass[k].t++; ass[k].ok += nota(x); });
+    const assL = Object.entries(ass).filter(([, v]) => v.t >= 3).map(([k, v]) => ({ c: k.split("|")[0], m: k.split("|")[1], p: v.ok / v.t, t: v.t })).sort((a, b) => b.t - a.t).slice(0, 8);
+    // evolução semanal (8 semanas)
+    const E = 8, evo = Array.from({ length: E }, (_, i) => { const a = agora - (E - i) * 7 * DIA, b = a + 7 * DIA; const l = it.filter(x => x.at >= a && x.at < b); return l.length ? Math.round(l.reduce((s, x) => s + nota(x), 0) / l.length * 100) : null; });
+    const pts = evo.map((v, i) => v === null ? null : [20 + i * (560 / (E - 1)), 130 - v * 1.1]).filter(Boolean);
+    let box = $("ft22Perf");
+    if (!box) { box = document.createElement("div"); box.id = "ft22Perf"; tab.prepend(box); }
+    const pc = v => v === null ? "—" : Math.round(v * 100) + "%";
+    box.innerHTML = `
+      <div class="p-kpi">
+        <div><span class="ic" style="background:#ede9fe">🎯</span><div><b>${pc(acc)}</b><small>desempenho geral</small></div></div>
+        <div><span class="ic" style="background:#dbeafe">📝</span><div><b>${n}</b><small>questões resolvidas</small></div></div>
+        <div><span class="ic" style="background:#dcfce7">✅</span><div><b>${Math.round(it.reduce((a, x) => a + nota(x), 0))}</b><small>acertos</small></div></div>
+        <div><span class="ic" style="background:#fef3c7">⚔️</span><div><b>${sims}</b><small>simulados • ${sem.length} questões na semana</small></div></div>
+      </div>
+      <div class="ft22-w p-dif"><div class="ft22-h"><b>📶 Dificuldade das questões</b></div>
+        ${[["facil", "Fácil", "#22c55e"], ["medio", "Média", "#f59e0b"], ["dificil", "Difícil", "#ef4444"]].map(([k, l, c]) => { const v = nv[k], p = v.t ? v.ok / v.t : 0; return `<div class="dif-row"><span>${l}</span><div class="ft18-bar"><i style="width:${Math.round(p * 100)}%;background:${c}"></i></div><span class="ft22-sub">${v.t ? Math.round(p * 100) + "% • " + Math.round(v.ok) + "/" + v.t : "sem dados"}</span></div>`; }).join("")}
+        <p class="ft22-sub" style="margin-top:6px;">Errar fáceis costuma ser falta de atenção; errar difíceis indica conteúdo a aprofundar.</p></div>
+      <div class="ft22-w p-heat"><div class="ft22-h"><b>🗺 Mapa de calor — acerto por matéria e semana</b><small>últimas ${W} semanas</small></div>
+        ${linhas.length ? `<div class="hm"><table><tr><th></th>${Array.from({ length: W }, (_, i) => `<th>${i === W - 1 ? "esta" : `-${W - 1 - i}s`}</th>`).join("")}</tr>
+        ${linhas.map(([m, cs]) => `<tr><th class="m" title="${esc(m)}">${esc(m)}</th>${cs.map(c => { if (!c.t) return `<td class="v0">·</td>`; const p = c.ok / c.t; return `<td style="background:${heat(p)};color:${heatTx(p)}" title="${c.t} questões">${Math.round(p * 100)}%</td>`; }).join("")}</tr>`).join("")}</table></div>
+        <div class="hm-leg">${[["0–19%", "#ef4444"], ["20–39%", "#fb923c"], ["40–59%", "#facc15"], ["60–79%", "#84cc16"], ["80–100%", "#16a34a"]].map(([l, c]) => `<span><i style="background:${c}"></i> ${l}</span>`).join("")}</div>` : `<p class="ft22-sub">Resolva questões no Banco ou em simulados para o mapa aparecer.</p>`}</div>
+      <div class="ft22-w p-ass"><div class="ft22-h"><b>📚 Desempenho por assunto</b><small>3+ questões</small></div>
+        ${assL.length ? assL.map(a => `<div class="as-row"><span class="dot" style="background:${heat(a.p)}"></span><span>${esc(a.c)} <span class="ft22-sub">• ${esc(a.m)} • ${a.t}</span></span><b style="color:${heat(a.p)}">${Math.round(a.p * 100)}%</b></div>`).join("") : `<p class="ft22-sub">Ainda sem assuntos suficientes.</p>`}</div>
+      <div class="ft22-w p-evo evo"><div class="ft22-h"><b>📈 Evolução do acerto</b><small>por semana (8 semanas)</small></div>
+        ${pts.length >= 2 ? `<svg viewBox="0 0 600 150" preserveAspectRatio="none"><defs><linearGradient id="ft22g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".35"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs>
+          ${[0, 50, 100].map(v => `<line x1="20" x2="580" y1="${130 - v * 1.1}" y2="${130 - v * 1.1}" stroke="currentColor" stroke-opacity=".1"/><text x="0" y="${134 - v * 1.1}" font-size="10" fill="currentColor" fill-opacity=".5">${v}</text>`).join("")}
+          <path d="M${pts[0][0]},130 L${pts.map(p => p.join(",")).join(" L")} L${pts[pts.length - 1][0]},130 Z" fill="url(#ft22g)"/>
+          <polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+          ${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#fff" stroke="#7c3aed" stroke-width="2.5"/>`).join("")}</svg>` : `<p class="ft22-sub">Precisa de pelo menos 2 semanas com questões para traçar a linha.</p>`}</div>`;
+  }
+
+  function init() {
+    if (!window.App || !App._ft20 || !window.Utils) return setTimeout(init, 300);
+    const rh = App.renderHome.bind(App); App.renderHome = function () { const r = rh(); try { renderDash(); } catch (e) { console.warn("ft22 dash", e); } return r; };
+    const rs = App.renderStats.bind(App); App.renderStats = function () { const r = rs(); try { renderPerf(); } catch (e) { console.warn("ft22 perf", e); } return r; };
+    try { App.renderHome(); if (App.tab === "estatisticas") renderPerf(); } catch (e) { console.warn(e); }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 2100)); else setTimeout(init, 2100);
+  return { renderDash, renderPerf, addTask, pomo };
+})();
+window.FT22 = FT22;
+</script>
+
 </body>
 </html>
