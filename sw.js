@@ -4,7 +4,7 @@
    - Banco de Questões (leitura pública): rede primeiro; sem internet, usa a última resposta guardada.
    - Login, sincronização, envios e IA sempre vão direto para a rede (nada disso é guardado aqui).
    - Os dados do aluno ficam no aparelho (localStorage) e NÃO são apagados quando o app atualiza. */
-const VERSION = "foco-total-v26-12";
+const VERSION = "foco-total-v26-13";
 const CORE = "core-" + VERSION, RUNTIME = "runtime-v1", DATA = "data-v1";
 const CORE_FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 const CDN = /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
@@ -21,6 +21,7 @@ async function limitar(nome, max) { const c = await caches.open(nome), ks = awai
 self.addEventListener("fetch", e => {
   const req = e.request; if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (url.origin === location.origin && url.pathname.includes("/imports/")) return; // pacotes de questões: sempre da rede
   if (url.origin === location.origin) {
     if (req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/")) {
       e.respondWith(fetch(req).then(r => guardar(CORE, req, r)).catch(() => caches.match(req).then(r => r || caches.match("./index.html"))));
