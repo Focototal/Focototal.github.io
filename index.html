@@ -10999,7 +10999,8 @@ on conflict (hash) do nothing;
     }
     renderKeyHint();
     setInterval(renderKeyHint, 30000);
-    if (window.MG && MG.jobGet) MG.jobGet("job").then(j => { if (j) toast(`💾 A importação do PDF "${j.name}" foi interrompida. Continue em ⚔️ Simulados → PDF.`); });
+    // Aviso de importação interrompida: só uma vez por arquivo (o aviso fixo continua dentro de Simulados → PDF)
+    if (window.MG && MG.jobGet) MG.jobGet("job").then(j => { if (!j) return; const k = "ft_job_avisado_" + (j.name || ""); try { if (localStorage.getItem(k)) return; localStorage.setItem(k, "1"); } catch (e) {} toast(`💾 A importação do PDF "${j.name}" ficou pela metade. Quando quiser, continue em ⚔️ Simulados → PDF.`); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 500)); else setTimeout(init, 500);
 
