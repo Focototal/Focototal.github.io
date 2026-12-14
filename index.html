@@ -1724,7 +1724,7 @@ setInterval(() => { if (window.FT_TRIAL) { window.FT_TRIAL.ativo = Date.now() < 
 </script>
 <style id="ft27-sem-simulados">
 /* v27: aba Simulados removida do menu (o motor continua por dentro para o diagnóstico e o caderno de erros) */
-.nav-btn[data-tab="simulados"], .nav-btn[data-tab="atlas"], .nav-btn[data-tab="assinantes"] { display: none !important; }
+.nav-btn[data-tab="simulados"], .nav-btn[data-tab="atlas"], .nav-btn[data-tab="assinantes"], .nav-btn[data-tab="plano"], .nav-btn[data-tab="timeline"], .nav-btn[data-tab="tarefas"] { display: none !important; }
 </style>
 </head>
 <body>
@@ -8959,6 +8959,10 @@ const VipAdmin = (() => {
         if (Array.isArray(rows) && rows.length) profile = rows[0];
       }
 
+      if (!profile && appConfig.allow_signups === false && !isAdminUser(tok)) {
+        showAccessBlock("🔒", "Cadastros fechados", "No momento o Foco Total não está aceitando novas contas.");
+        return;
+      }
       if (!profile) {
         const initialStatus = "approved"; // regra do Lucca: cadastro feito entra direto no Free; VIP só o admin coloca
         await fetch(`${BASE_URL}/rest/v1/vip_profiles`, {
@@ -12767,7 +12771,7 @@ const FT19 = (() => {
     { id: "mais", ic: "☰", nome: "Mais", tabs: [] }
   ];
   const grupoDe = tab => (GRUPOS.find(g => g.tabs.includes(tab)) || GRUPOS.find(g => g.id === "mais")).id;
-  function navBtns() { return [...document.querySelectorAll("nav.sidebar .nav-btn[data-tab]")].filter(b => b.style.display !== "none" && !["simulados", "atlas", "assinantes"].includes(b.dataset.tab)); }
+  function navBtns() { return [...document.querySelectorAll("nav.sidebar .nav-btn[data-tab]")].filter(b => b.style.display !== "none" && !["simulados", "atlas", "assinantes", "plano", "timeline", "tarefas"].includes(b.dataset.tab)); }
   function abrirGrupo(gid) {
     const g = GRUPOS.find(x => x.id === gid);
     let bts = navBtns().filter(b => grupoDe(b.dataset.tab) === gid);
@@ -14518,7 +14522,7 @@ const FT27 = (() => {
   function cardInicio() {
     const home = $("tab-inicio"); if (!home || !souAdmin()) return;
     const dash = $("ft22Dash"), lugar = () => { if (dash && dash.firstElementChild) { if (dash.firstElementChild.nextElementSibling !== c) dash.firstElementChild.after(c); } else if (c.parentElement !== home) home.append(c); };
-    let c = $("ft27Home"); if (!c) { c = document.createElement("div"); c.id = "ft27Home"; c.className = "card"; c.style.cursor = "pointer"; c.onclick = () => { sel = null; vis = "dia"; App.switchTab("quinzena"); }; }
+    let c = $("ft27Home"); if (!c) { c = document.createElement("div"); c.id = "ft27Home"; c.className = "card"; c.style.cursor = "pointer"; c.style.gridColumn = "1 / -1"; c.onclick = () => { sel = null; vis = "dia"; App.switchTab("quinzena"); }; }
     lugar();
     const D = load(), h = pos(Date.now(), D);
     if (h.d === 7) { c.innerHTML = `<div class="ft27-top"><b>📋 Hoje é domingo — descanso 😴</b><span class="muted-sm">Amanhã: Semana ${h.s === 1 ? 2 : 1}</span></div>`; return; }
