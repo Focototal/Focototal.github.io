@@ -1724,7 +1724,7 @@ setInterval(() => { if (window.FT_TRIAL) { window.FT_TRIAL.ativo = Date.now() < 
 </script>
 <style id="ft27-sem-simulados">
 /* v27: aba Simulados removida do menu (o motor continua por dentro para o diagnóstico e o caderno de erros) */
-.nav-btn[data-tab="simulados"], .nav-btn[data-tab="atlas"], .nav-btn[data-tab="assinantes"], .nav-btn[data-tab="plano"], .nav-btn[data-tab="timeline"], .nav-btn[data-tab="tarefas"] { display: none !important; }
+.nav-btn[data-tab="simulados"], .nav-btn[data-tab="atlas"], .nav-btn[data-tab="assinantes"], .nav-btn[data-tab="plano"], .nav-btn[data-tab="timeline"], .nav-btn[data-tab="tarefas"], .nav-btn[data-tab="metas"] { display: none !important; }
 </style>
 </head>
 <body>
@@ -12771,7 +12771,7 @@ const FT19 = (() => {
     { id: "mais", ic: "☰", nome: "Mais", tabs: [] }
   ];
   const grupoDe = tab => (GRUPOS.find(g => g.tabs.includes(tab)) || GRUPOS.find(g => g.id === "mais")).id;
-  function navBtns() { return [...document.querySelectorAll("nav.sidebar .nav-btn[data-tab]")].filter(b => b.style.display !== "none" && !["simulados", "atlas", "assinantes", "plano", "timeline", "tarefas"].includes(b.dataset.tab)); }
+  function navBtns() { return [...document.querySelectorAll("nav.sidebar .nav-btn[data-tab]")].filter(b => b.style.display !== "none" && !["simulados", "atlas", "assinantes", "plano", "timeline", "tarefas", "metas"].includes(b.dataset.tab)); }
   function abrirGrupo(gid) {
     const g = GRUPOS.find(x => x.id === gid);
     let bts = navBtns().filter(b => grupoDe(b.dataset.tab) === gid);
@@ -14545,6 +14545,154 @@ const FT27 = (() => {
 window.FT27 = FT27;
 </script>
 
+<style id="ft28-css">
+.ft28-cfg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.ft28-cfg label{font-size:.75rem;font-weight:700;color:var(--text-muted,#6b7280);display:block;margin-bottom:4px}
+.ft28-cfg select,.ft28-cfg input{width:100%;padding:9px 10px;border-radius:12px;border:1px solid var(--border,#e5e7eb);background:var(--input-bg,#fff);color:inherit;font-size:.9rem}
+.ft28-x{position:fixed;inset:0;z-index:9995;background:var(--bg,#f6f4fb);display:flex;flex-direction:column}
+.ft28-hd{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#1e1b4b;color:#fff}.ft28-hd .t{font-size:1.25rem;font-weight:900;font-variant-numeric:tabular-nums;padding:4px 12px;border-radius:10px;background:rgba(255,255,255,.12)}.ft28-hd .t.low{background:#dc2626}
+.ft28-hd .p{flex:1;height:6px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}.ft28-hd .p i{display:block;height:100%;background:#facc15}
+.ft28-bd{flex:1;display:grid;grid-template-columns:1fr 290px;gap:14px;padding:14px;overflow:hidden}
+.ft28-q{overflow:auto;background:var(--card-bg,#fff);border-radius:18px;padding:18px 20px;box-shadow:0 4px 18px rgba(60,30,140,.07)}
+.ft28-q .tb{white-space:pre-wrap;background:var(--bg-secondary,#f5f3ff);border-left:4px solid #7c3aed;border-radius:10px;padding:10px 12px;font-size:.88rem;margin:8px 0}
+.ft28-q .en{font-size:1rem;line-height:1.55;margin:10px 0 14px;white-space:pre-wrap}
+.ft28-alt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:1.5px solid var(--border,#e5e7eb);background:var(--card-bg,#fff);border-radius:14px;padding:11px 12px;margin:7px 0;cursor:pointer;color:inherit;font-size:.93rem;line-height:1.45}
+.ft28-alt b{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bg-secondary,#f1ecfb);font-weight:800}
+.ft28-alt.on{border-color:#7c3aed;background:#f5f3ff}.ft28-alt.on b{background:#7c3aed;color:#fff}.ft28-alt.cut{opacity:.45;text-decoration:line-through}
+.ft28-alt .cx{margin-left:auto;flex:none;border:0;background:transparent;cursor:pointer;opacity:.5;font-size:.9rem}
+.ft28-side{overflow:auto;background:var(--card-bg,#fff);border-radius:18px;padding:14px;box-shadow:0 4px 18px rgba(60,30,140,.07)}
+.ft28-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}.ft28-grid button{border:1.5px solid var(--border,#e5e7eb);background:var(--card-bg,#fff);border-radius:10px;padding:6px 0;font-weight:800;font-size:.8rem;cursor:pointer;color:inherit;position:relative}
+.ft28-grid button.r{background:#ede9fe;border-color:#c4b5fd}.ft28-grid button.cur{outline:2px solid #7c3aed}.ft28-grid button.f::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:#f59e0b}
+.ft28-grid button.ok{background:#dcfce7;border-color:#86efac}.ft28-grid button.er{background:#fee2e2;border-color:#fca5a5}
+.ft28-nav{display:flex;gap:8px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}
+.ft28-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ft28-kpi div{border-radius:14px;padding:10px;background:var(--bg-secondary,#f5f3ff)}.ft28-kpi b{display:block;font-size:1.4rem}.ft28-kpi small{font-size:.7rem;font-weight:700;color:var(--text-muted,#6b7280)}
+.ft28-rq{border:1px solid var(--border,#eee);border-radius:12px;padding:10px;margin:8px 0}.ft28-rq summary{cursor:pointer;font-size:.85rem}.ft28-rq pre{white-space:pre-wrap;font-family:inherit;font-size:.82rem;margin-top:8px}
+@media (max-width:820px){.ft28-bd{grid-template-columns:1fr;overflow:auto}.ft28-side{order:2}.ft28-q{overflow:visible}.ft28-kpi{grid-template-columns:repeat(2,1fr)}.ft28-cfg{grid-template-columns:1fr}}
+</style>
+<script id="ft28-js">
+/* ===== FOCO TOTAL v27 — 📝 Modo Prova: simulado com cronômetro, cartão-resposta, correção automática e relatório ===== */
+const FT28 = (() => {
+  const $ = id => document.getElementById(id), KA = "ft28_prova_atual", KH = "ft28_historico";
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toast = (m, t) => { try { UI.toast(m, t); } catch (e) {} };
+  const lj = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } };
+  const sj = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const fmt = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+  let meta = null, P = null, tick = null;
+  async function carregarMeta() {
+    if (meta) return meta;
+    const rows = await FT.rest("ft_question_bank?select=banca,materia&reports=lt.3&limit=5000");
+    const b = {}, m = {}; rows.forEach(r => { b[r.banca] = (b[r.banca] || 0) + 1; m[r.materia] = (m[r.materia] || 0) + 1; });
+    return (meta = { bancas: b, materias: m, total: rows.length });
+  }
+  async function render() {
+    const root = $("ft28Root"); if (!root) return;
+    if (lj(KA, null)) { root.innerHTML = `<div class="card"><b>📝 Você tem uma prova em andamento.</b><div class="ft28-nav"><button class="btn btn-primary" onclick="FT28.retomar()">▶ Continuar prova</button><button class="btn" onclick="FT28.descartar()">Descartar</button></div></div>` + historico(); return; }
+    root.innerHTML = `<div class="card"><span class="card-title">📝 Modo Prova</span><p class="muted-sm">Monte uma prova com questões do seu Banco. O tempo corre como na prova real e a correção sai na hora.</p><div id="ft28Cfg" class="muted-sm">Carregando o Banco…</div></div>` + historico();
+    try {
+      const M = await carregarMeta(), op = o => Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n})</option>`).join("");
+      const c = lj("ft28_cfg", { qtd: 20, min: 3 });
+      $("ft28Cfg").innerHTML = `<div class="ft28-cfg">
+        <div><label>Banca</label><select id="f28B"><option value="">Todas (${M.total})</option>${op(M.bancas)}</select></div>
+        <div><label>Matéria</label><select id="f28M"><option value="">Todas</option>${op(M.materias)}</select></div>
+        <div><label>Nível</label><select id="f28N"><option value="">Todos</option><option value="facil">Fácil</option><option value="medio">Médio</option><option value="dificil">Difícil</option></select></div>
+        <div><label>Quantidade de questões</label><input id="f28Q" type="number" min="1" max="180" value="${c.qtd}"></div>
+        <div><label>Minutos por questão</label><input id="f28T" type="number" min="0.5" max="10" step="0.5" value="${c.min}"></div>
+        <div><label>Questões</label><select id="f28O"><option value="novas">Priorizar as que nunca fiz</option><option value="todas">Qualquer uma</option><option value="erradas">Só as que já errei</option></select></div></div>
+        <div class="ft28-nav"><span class="muted-sm" id="f28Info"></span><button class="btn btn-primary" onclick="FT28.iniciar()">🚀 Começar prova</button></div>`;
+    } catch (e) { $("ft28Cfg").textContent = "⚠️ " + (e.message || e); }
+  }
+  function historico() {
+    const H = lj(KH, []); if (!H.length) return "";
+    return `<div class="card"><span class="card-title">🗂 Minhas provas</span><table class="ft27-tab" style="margin-top:6px"><tr><th>Data</th><th>Prova</th><th>Acerto</th><th>Tempo</th></tr>${H.slice(-15).reverse().map(h => `<tr><td>${new Date(h.fim).toLocaleDateString("pt-BR")}</td><td>${esc(h.titulo)}</td><td><b>${h.acertos}/${h.n}</b> (${Math.round(h.acertos / h.n * 100)}%)</td><td>${fmt(h.usado)}</td></tr>`).join("")}</table></div>`;
+  }
+  async function iniciar() {
+    const B = $("f28B").value, Mt = $("f28M").value, N = $("f28N").value, qtd = Math.max(1, Math.min(180, +$("f28Q").value || 20)), min = Math.max(0.5, +$("f28T").value || 3), modo = $("f28O").value;
+    sj("ft28_cfg", { qtd, min }); $("f28Info").textContent = "Sorteando questões…";
+    try {
+      let path = "ft_question_bank?select=id,hash,banca,materia,assunto,nivel,question&reports=lt.3&limit=3000";
+      if (B) path += "&banca=eq." + encodeURIComponent(B); if (Mt) path += "&materia=eq." + encodeURIComponent(Mt); if (N) path += "&nivel=eq." + N;
+      let rows = (await FT.rest(path)).filter(r => r.question && Array.isArray(r.question.opcoes) && r.question.opcoes.length >= 2 && r.question.correta);
+      const feitas = lj("ft28_feitas", {});
+      if (modo === "novas") { const nv = rows.filter(r => !feitas[r.hash]); if (nv.length >= qtd) rows = nv; else rows = nv.concat(rows.filter(r => feitas[r.hash]).sort(() => Math.random() - .5)); }
+      if (modo === "erradas") rows = rows.filter(r => feitas[r.hash] === "x");
+      if (!rows.length) return ($("f28Info").textContent = "Nenhuma questão com esses filtros.");
+      if (modo !== "novas") rows.sort(() => Math.random() - .5); else rows = rows.slice(0, Math.max(qtd * 3, qtd)).sort(() => Math.random() - .5);
+      const sel = rows.slice(0, qtd);
+      P = { titulo: [B || "Todas as bancas", Mt || "todas as matérias", N ? { facil: "fácil", medio: "médio", dificil: "difícil" }[N] : ""].filter(Boolean).join(" · "), qs: sel.map(r => ({ hash: r.hash, materia: r.materia, assunto: r.assunto, q: r.question })),
+        resp: {}, cut: {}, flag: {}, tq: {}, i: 0, total: Math.round(qtd * min * 60), usado: 0, ini: Date.now(), ultimo: Date.now() };
+      if (sel.length < qtd) toast(`Só havia ${sel.length} questões com esses filtros.`);
+      sj(KA, P); abrir();
+    } catch (e) { $("f28Info").textContent = "⚠️ " + (e.message || e); }
+  }
+  /* ---------- tela da prova ---------- */
+  function contar() { const now = Date.now(), d = (now - P.ultimo) / 1000; P.ultimo = now; if (d > 0 && d < 30) { P.usado += d; P.tq[P.i] = (P.tq[P.i] || 0) + d; } }
+  function abrir() {
+    let x = $("ft28X"); if (!x) { x = document.createElement("div"); x.id = "ft28X"; x.className = "ft28-x"; document.body.appendChild(x); }
+    P.ultimo = Date.now(); desenhar(); clearInterval(tick);
+    tick = setInterval(() => { if (!P) return; contar(); sj(KA, P); const r = P.total - P.usado, t = $("f28Rel"); if (t) { t.textContent = fmt(r); t.classList.toggle("low", r < 300); } const pb = $("f28Pb"); if (pb) pb.style.width = Math.min(100, P.usado / P.total * 100) + "%"; if (r <= 0) { toast("⏰ Tempo esgotado! Prova entregue."); entregar(true); } }, 1000);
+  }
+  function desenhar() {
+    const x = $("ft28X"); if (!x || !P) return; const it = P.qs[P.i], q = it.q, n = P.qs.length, resp = Object.keys(P.resp).length;
+    const tab = q.tabela_dados && q.tabela_dados.cabecalhos ? `<table class="ft27-tab" style="margin:8px 0"><tr>${q.tabela_dados.cabecalhos.map(h => `<th>${esc(h)}</th>`).join("")}</tr>${(q.tabela_dados.linhas || []).map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>` : "";
+    x.innerHTML = `<div class="ft28-hd"><b>📝 ${esc(P.titulo)}</b><span class="p"><i id="f28Pb" style="width:${Math.min(100, P.usado / P.total * 100)}%"></i></span><span class="t" id="f28Rel">${fmt(P.total - P.usado)}</span><button class="btn btn-sm" onclick="FT28.sair()">Sair</button></div>
+      <div class="ft28-bd"><div class="ft28-q"><div class="muted-sm"><b>Questão ${P.i + 1} de ${n}</b> · ${esc(it.materia)}${it.assunto ? " · " + esc(it.assunto) : ""} · ${esc(q.banca || "")}</div>
+        ${q.texto_longo_banca ? `<div class="tb">${esc(q.texto_longo_banca)}</div>` : ""}${q.contexto ? `<div class="tb">${esc(q.contexto)}</div>` : ""}${tab}${q.grafico && window.ftGraficoSVG ? ftGraficoSVG(q.grafico) : ""}
+        <div class="en">${esc(q.enunciado)}</div>
+        ${q.opcoes.map(o => `<div class="ft28-alt ${P.resp[P.i] === o.letra ? "on" : ""} ${(P.cut[P.i] || []).includes(o.letra) ? "cut" : ""}" onclick="FT28.marcar('${o.letra}')"><b>${o.letra}</b><span>${esc(o.texto)}</span><button class="cx" title="Riscar alternativa" onclick="event.stopPropagation();FT28.riscar('${o.letra}')">✂</button></div>`).join("")}
+        <div class="ft28-nav"><button class="btn" ${P.i ? "" : "disabled"} onclick="FT28.ir(${P.i - 1})">◀ Anterior</button><button class="btn" onclick="FT28.flag()">${P.flag[P.i] ? "🟠 Desmarcar revisão" : "🚩 Revisar depois"}</button>${P.i < n - 1 ? `<button class="btn btn-primary" onclick="FT28.ir(${P.i + 1})">Próxima ▶</button>` : `<button class="btn btn-primary" onclick="FT28.entregar()">✅ Entregar</button>`}</div></div>
+      <div class="ft28-side"><b>🧾 Cartão-resposta</b><div class="muted-sm">${resp}/${n} respondidas · ${Object.values(P.flag).filter(Boolean).length} para revisar</div>
+        <div class="ft28-grid">${P.qs.map((_, k) => `<button class="${P.resp[k] ? "r" : ""} ${k === P.i ? "cur" : ""} ${P.flag[k] ? "f" : ""}" onclick="FT28.ir(${k})">${k + 1}${P.resp[k] ? `<small style="display:block;font-size:.62rem">${P.resp[k]}</small>` : ""}</button>`).join("")}</div>
+        <div class="muted-sm">⏱ Tempo nesta questão: <b>${fmt(P.tq[P.i] || 0)}</b><br>Ritmo ideal: ${fmt(P.total / n)} por questão</div>
+        <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="FT28.entregar()">✅ Entregar prova</button></div></div>`;
+  }
+  function marcar(l) { contar(); P.resp[P.i] = P.resp[P.i] === l ? undefined : l; if (!P.resp[P.i]) delete P.resp[P.i]; sj(KA, P); desenhar(); }
+  function riscar(l) { const c = P.cut[P.i] || []; P.cut[P.i] = c.includes(l) ? c.filter(x => x !== l) : c.concat(l); sj(KA, P); desenhar(); }
+  function ir(k) { contar(); if (k < 0 || k >= P.qs.length) return; P.i = k; sj(KA, P); desenhar(); const q = document.querySelector(".ft28-q"); if (q) q.scrollTop = 0; }
+  function flag() { P.flag[P.i] = !P.flag[P.i]; sj(KA, P); desenhar(); }
+  function sair() { contar(); sj(KA, P); clearInterval(tick); $("ft28X")?.remove(); toast("Prova salva. Continue quando quiser em 📝 Prova (o tempo fica pausado)."); render(); }
+  function entregar(auto) {
+    const falt = P.qs.length - Object.keys(P.resp).length;
+    if (!auto && falt && !confirm(`Ainda há ${falt} questão(ões) em branco. Entregar mesmo assim?`)) return;
+    contar(); clearInterval(tick);
+    const res = P.qs.map((it, k) => ({ ...it, r: P.resp[k] || null, ok: P.resp[k] === it.q.correta, t: P.tq[k] || 0 }));
+    const feitas = lj("ft28_feitas", {}); res.forEach(x => { feitas[x.hash] = x.ok ? "v" : "x"; }); sj("ft28_feitas", feitas);
+    const ac = res.filter(x => x.ok).length, H = lj(KH, []);
+    H.push({ titulo: P.titulo, n: res.length, acertos: ac, usado: Math.round(P.usado), total: P.total, fim: Date.now(), porMat: res.reduce((o, x) => { const g = o[x.materia] || (o[x.materia] = [0, 0]); g[1]++; if (x.ok) g[0]++; return o; }, {}) });
+    sj(KH, H.slice(-100)); localStorage.removeItem(KA);
+    relatorio(res, P); P = null;
+  }
+  function relatorio(res, Pp) {
+    const x = $("ft28X") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "ft28X", className: "ft28-x" }));
+    const n = res.length, ac = res.filter(r => r.ok).length, br = res.filter(r => !r.r).length, pc = Math.round(ac / n * 100);
+    const grp = f => { const o = {}; res.forEach(r => { const k = f(r) || "—"; const g = o[k] || (o[k] = { a: 0, n: 0, t: 0 }); g.n++; g.t += r.t; if (r.ok) g.a++; }); return o; };
+    const bar = o => Object.entries(o).sort((a, b) => a[1].a / a[1].n - b[1].a / b[1].n).map(([k, g]) => { const p = Math.round(g.a / g.n * 100), c = p >= 80 ? "#16a34a" : p >= 65 ? "#f59e0b" : "#ef4444"; return `<div class="ft27-row"><span class="n" title="${esc(k)}">${esc(k)}</span><span class="t"><i style="width:${p}%;background:${c}"></i><em></em></span><span class="v">${p}% <small>${g.a}/${g.n}</small></span></div>`; }).join("");
+    const lentas = res.map((r, k) => ({ ...r, k })).sort((a, b) => b.t - a.t).slice(0, 3);
+    x.innerHTML = `<div class="ft28-hd"><b>📊 Resultado — ${esc(Pp.titulo)}</b><span class="p"></span><button class="btn btn-sm" onclick="document.getElementById('ft28X').remove();FT28.render()">Fechar</button></div>
+      <div style="overflow:auto;padding:14px"><div class="card"><div class="ft28-kpi"><div><small>Acertos</small><b>${ac}/${n}</b><small>${pc}%</small></div><div><small>Erros</small><b>${n - ac - br}</b><small>${br} em branco</small></div><div><small>Tempo usado</small><b>${fmt(Pp.usado)}</b><small>de ${fmt(Pp.total)}</small></div><div><small>Média por questão</small><b>${fmt(Pp.usado / n)}</b><small>ideal ${fmt(Pp.total / n)}</small></div></div>
+        <div class="ft27-dica" style="margin-top:10px">💡 ${pc >= 80 ? "Excelente! Mantenha o ritmo e foque nas poucas frentes que errou." : pc >= 65 ? "Bom caminho. Revise as frentes em vermelho abaixo antes da próxima prova." : "Abaixo da meta de 65%: transforme cada erro em revisão e refaça só as erradas em 3 dias (opção “Só as que já errei”)."} Questões mais demoradas: ${lentas.map(l => `Q${l.k + 1} (${fmt(l.t)})`).join(", ")}.</div></div>
+      <div class="card"><span class="card-title">🎯 Por matéria</span>${bar(grp(r => r.materia))}</div>
+      <div class="card"><span class="card-title">🔎 Por assunto</span>${bar(grp(r => r.assunto))}</div>
+      <div class="card"><span class="card-title">🧾 Gabarito comentado</span>${res.map((r, k) => `<details class="ft28-rq" style="border-left:4px solid ${r.ok ? "#16a34a" : r.r ? "#ef4444" : "#9ca3af"}"><summary><b>Q${k + 1}</b> ${r.ok ? "✅" : r.r ? "❌" : "⬜"} Sua: <b>${r.r || "—"}</b> · Gabarito: <b>${esc(r.q.correta)}</b> · ${fmt(r.t)} · ${esc(r.materia)}${r.assunto ? " — " + esc(r.assunto) : ""}</summary><div style="font-size:.85rem;margin-top:6px;white-space:pre-wrap">${esc(r.q.enunciado)}</div><pre>${esc(r.q.resolucao || "Sem resolução cadastrada.")}</pre></details>`).join("")}</div></div>`;
+  }
+  function retomar() { P = lj(KA, null); if (P) abrir(); }
+  function descartar() { if (confirm("Descartar a prova em andamento?")) { localStorage.removeItem(KA); render(); } }
+  function montar() {
+    if ($("tab-prova")) return;
+    const after = document.querySelector('.nav-btn[data-tab="quinzena"]') || document.querySelector('.nav-btn[data-tab="inicio"]');
+    if (after) { const b = document.createElement("button"); b.className = "nav-btn"; b.dataset.tab = "prova"; b.setAttribute("aria-label", "Modo Prova"); b.innerHTML = `📝 <span>Prova</span>`; after.after(b); b.addEventListener("click", () => App.switchTab("prova")); }
+    const sec = document.createElement("section"); sec.id = "tab-prova"; sec.className = "tab-panel"; sec.innerHTML = `<div id="ft28Root"></div>`; ($("tab-inicio"))?.after(sec);
+  }
+  function init() {
+    if (!window.App || !App.renderTab || !window.FT || !FT.rest) return setTimeout(init, 400);
+    const rt = App.renderTab.bind(App); App.renderTab = function (t) { if (t === "prova") return render(); return rt(t); };
+    montar(); setInterval(montar, 5000);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 4200)); else setTimeout(init, 4200);
+  return { render, iniciar, marcar, riscar, ir, flag, sair, entregar, retomar, descartar };
+})();
+window.FT28 = FT28;
+</script>
+
 <script id="ft-importador">
 /* Importa pacotes de questões (imports/*.json) para o Banco. Só roda na conta do administrador, uma vez por pacote. */
 (function () {
@@ -14574,5 +14722,22 @@ window.FT27 = FT27;
   setInterval(rodar, 120000);
 })();
 </script>
+<style id="ft27-tema">
+/* v27.3 — acabamento visual (estilo dashboard limpo: fundo claro, cartões leves, menu com destaque suave) */
+body:not(.dark-mode):not(.theme-dark) { background: #f7f6fc !important; }
+.card, .ft27-blk, .ft28-q, .ft28-side { border: 1px solid #ece8f6 !important; border-radius: 20px !important; box-shadow: 0 1px 2px rgba(40,20,90,.04), 0 10px 28px rgba(76,29,149,.06) !important; }
+.card { padding: 18px 20px; }
+.card-title { font-weight: 800 !important; letter-spacing: -.01em; }
+nav.sidebar { background: #fff !important; border-right: 1px solid #efeaf8 !important; }
+nav.sidebar .nav-btn { border-radius: 12px !important; font-weight: 600 !important; color: #4b4763 !important; transition: background .15s, color .15s; }
+nav.sidebar .nav-btn:hover { background: #f4f0ff !important; color: #5b21b6 !important; }
+nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !important; box-shadow: inset 3px 0 0 #7c3aed !important; background-image: none !important; }
+.btn { border-radius: 12px !important; }
+.btn-primary { background: linear-gradient(135deg, #7c3aed, #9b5cf6) !important; box-shadow: 0 6px 16px rgba(124,58,237,.25) !important; }
+.ft27-kpis div, .ft28-kpi div { background: linear-gradient(180deg, #fff, #faf8ff) !important; border: 1px solid #ece8f6 !important; }
+#ft28X .ft27-row .n { width: 230px; }
+#ft22Dash .c-tasks, #ft22Dash .c-ring { display: none !important; }
+@media (max-width: 700px) { #ft28X .ft27-row .n { width: 120px; } .card { padding: 14px 15px; } }
+</style>
 </body>
 </html>
