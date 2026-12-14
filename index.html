@@ -14567,128 +14567,125 @@ window.FT27 = FT27;
 .ft28-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ft28-kpi div{border-radius:14px;padding:10px;background:var(--bg-secondary,#f5f3ff)}.ft28-kpi b{display:block;font-size:1.4rem}.ft28-kpi small{font-size:.7rem;font-weight:700;color:var(--text-muted,#6b7280)}
 .ft28-rq{border:1px solid var(--border,#eee);border-radius:12px;padding:10px;margin:8px 0}.ft28-rq summary{cursor:pointer;font-size:.85rem}.ft28-rq pre{white-space:pre-wrap;font-family:inherit;font-size:.82rem;margin-top:8px}
 @media (max-width:820px){.ft28-bd{grid-template-columns:1fr;overflow:auto}.ft28-side{order:2}.ft28-q{overflow:visible}.ft28-kpi{grid-template-columns:repeat(2,1fr)}.ft28-cfg{grid-template-columns:1fr}}
+.ft28-cart{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 18px;margin-top:10px}
+.ft28-lin{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:10px}.ft28-lin.duv{background:#fff7ed}
+.ft28-lin .nq{width:38px;border:0;background:transparent;font-weight:800;font-variant-numeric:tabular-nums;cursor:pointer;color:inherit;text-align:left}
+.ft28-lin .bo{width:34px;height:34px;border-radius:50%;border:1.5px solid #c4b5fd;background:#fff;font-weight:800;color:#6d28d9;cursor:pointer;font-size:.82rem}
+.ft28-lin .bo.on{background:#7c3aed;color:#fff;border-color:#7c3aed}
+.ft28-cor{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-top:8px}.ft28-cor span{border-radius:10px;padding:5px;text-align:center;font-size:.8rem;font-weight:800;border:1.5px solid transparent}
+.ft28-cor b{display:block;font-size:.66rem;opacity:.7}.ft28-cor small{font-size:.66rem;margin-left:2px}.ft28-cor .ok{background:#dcfce7;color:#166534}.ft28-cor .er{background:#fee2e2;color:#991b1b}.ft28-cor .br{background:#f1f5f9;color:#64748b}.ft28-cor .an{border:1.5px dashed #cbd5e1;color:#94a3b8}
 </style>
 <script id="ft28-js">
-/* ===== FOCO TOTAL v27 — 📝 Modo Prova: simulado com cronômetro, cartão-resposta, correção automática e relatório ===== */
+/* ===== FOCO TOTAL v27.4 — 📝 Simulado: cronômetro + cartão-resposta + correção pelo gabarito colado antes =====
+   A prova fica no papel ou no tablet; aqui você marca as respostas, controla o tempo e recebe a correção. */
 const FT28 = (() => {
-  const $ = id => document.getElementById(id), KA = "ft28_prova_atual", KH = "ft28_historico";
+  const $ = id => document.getElementById(id), KA = "ft28_sim_atual", KH = "ft28_sim_hist";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toast = (m, t) => { try { UI.toast(m, t); } catch (e) {} };
   const lj = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") ?? d; } catch (e) { return d; } };
   const sj = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const fmt = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
-  let meta = null, P = null, tick = null;
-  async function carregarMeta() {
-    if (meta) return meta;
-    const rows = await FT.rest("ft_question_bank?select=banca,materia&reports=lt.3&limit=5000");
-    const b = {}, m = {}; rows.forEach(r => { b[r.banca] = (b[r.banca] || 0) + 1; m[r.materia] = (m[r.materia] || 0) + 1; });
-    return (meta = { bancas: b, materias: m, total: rows.length });
+  let S = null, tick = null;
+  // lê gabarito colado: "ABCDE…", "1-A 2-B", "01 C", uma por linha, ou C/E (aceita X/N/* para anulada)
+  function lerGab(txt, n, tipo) {
+    const t = String(txt || "").toUpperCase(), ok = tipo === "ce" ? "CEX*" : "ABCDEX*", out = [];
+    const pares = [...t.matchAll(/(\d{1,3})\s*[-–.:)]?\s*([A-EX*])\b/g)];
+    if (pares.length >= Math.min(3, n)) pares.forEach(m => { const i = +m[1] - 1; if (i >= 0 && i < n && ok.includes(m[2])) out[i] = m[2]; });
+    else [...t.replace(/[^A-EX*]/g, "")].forEach((c, i) => { if (i < n && ok.includes(c)) out[i] = c; });
+    return Array.from({ length: n }, (_, i) => out[i] === "*" ? "X" : out[i] || "");
   }
-  async function render() {
+  function render() {
     const root = $("ft28Root"); if (!root) return;
-    if (lj(KA, null)) { root.innerHTML = `<div class="card"><b>📝 Você tem uma prova em andamento.</b><div class="ft28-nav"><button class="btn btn-primary" onclick="FT28.retomar()">▶ Continuar prova</button><button class="btn" onclick="FT28.descartar()">Descartar</button></div></div>` + historico(); return; }
-    root.innerHTML = `<div class="card"><span class="card-title">📝 Modo Prova</span><p class="muted-sm">Monte uma prova com questões do seu Banco. O tempo corre como na prova real e a correção sai na hora.</p><div id="ft28Cfg" class="muted-sm">Carregando o Banco…</div></div>` + historico();
-    try {
-      const M = await carregarMeta(), op = o => Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n})</option>`).join("");
-      const c = lj("ft28_cfg", { qtd: 20, min: 3 });
-      $("ft28Cfg").innerHTML = `<div class="ft28-cfg">
-        <div><label>Banca</label><select id="f28B"><option value="">Todas (${M.total})</option>${op(M.bancas)}</select></div>
-        <div><label>Matéria</label><select id="f28M"><option value="">Todas</option>${op(M.materias)}</select></div>
-        <div><label>Nível</label><select id="f28N"><option value="">Todos</option><option value="facil">Fácil</option><option value="medio">Médio</option><option value="dificil">Difícil</option></select></div>
-        <div><label>Quantidade de questões</label><input id="f28Q" type="number" min="1" max="180" value="${c.qtd}"></div>
-        <div><label>Minutos por questão</label><input id="f28T" type="number" min="0.5" max="10" step="0.5" value="${c.min}"></div>
-        <div><label>Questões</label><select id="f28O"><option value="novas">Priorizar as que nunca fiz</option><option value="todas">Qualquer uma</option><option value="erradas">Só as que já errei</option></select></div></div>
-        <div class="ft28-nav"><span class="muted-sm" id="f28Info"></span><button class="btn btn-primary" onclick="FT28.iniciar()">🚀 Começar prova</button></div>`;
-    } catch (e) { $("ft28Cfg").textContent = "⚠️ " + (e.message || e); }
+    if (lj(KA, null)) { root.innerHTML = `<div class="card"><b>📝 Você tem um simulado em andamento.</b><div class="ft28-nav"><button class="btn btn-primary" onclick="FT28.retomar()">▶ Continuar</button><button class="btn" onclick="FT28.descartar()">Descartar</button></div></div>` + historico(); return; }
+    const c = lj("ft28_cfg2", { n: 90, alt: "abcde", h: 4, m: 30 });
+    root.innerHTML = `<div class="card"><span class="card-title">📝 Simulado</span><p class="muted-sm">A prova fica no papel ou no tablet. Aqui você marca o cartão-resposta e controla o tempo. Cole o gabarito antes de começar e a correção sai na hora em que entregar.</p>
+      <div class="ft28-cfg" style="margin-top:8px">
+        <div><label>Nome do simulado</label><input id="f28Nome" placeholder="Ex.: Simulado UFU — Semana 1"></div>
+        <div><label>Tipo de resposta</label><select id="f28Alt"><option value="abcde" ${c.alt === "abcde" ? "selected" : ""}>A a E</option><option value="abcd" ${c.alt === "abcd" ? "selected" : ""}>A a D</option><option value="ce" ${c.alt === "ce" ? "selected" : ""}>Certo / Errado (PAS-UnB)</option></select></div>
+        <div><label>Número de questões</label><input id="f28N" type="number" min="1" max="200" value="${c.n}"></div>
+        <div><label>Tempo de prova (horas e minutos)</label><div style="display:flex;gap:6px"><input id="f28H" type="number" min="0" max="8" value="${c.h}"><input id="f28M" type="number" min="0" max="59" value="${c.m}"></div></div>
+        <div style="grid-column:1/-1"><label>Gabarito (cole aqui — “ABCDA…”, “1-A 2-C…”, um por linha; X ou * = anulada). Pode deixar em branco e colar no final.</label><textarea id="f28G" rows="4" style="width:100%;padding:9px 10px;border-radius:12px;border:1px solid var(--border,#e5e7eb);background:var(--input-bg,#fff);color:inherit;font-family:monospace" oninput="FT28.prever()"></textarea><div class="muted-sm" id="f28Prev"></div></div></div>
+      <div class="ft28-nav"><span></span><button class="btn btn-primary" onclick="FT28.iniciar()">⏱ Começar simulado</button></div></div>` + historico();
   }
+  function prever() { const n = +$("f28N").value || 0, g = lerGab($("f28G").value, n, $("f28Alt").value), k = g.filter(Boolean).length; $("f28Prev").textContent = $("f28G").value.trim() ? `Li ${k} de ${n} respostas do gabarito${k < n ? " — confira se faltou alguma" : " ✔"}.` : ""; }
   function historico() {
     const H = lj(KH, []); if (!H.length) return "";
-    return `<div class="card"><span class="card-title">🗂 Minhas provas</span><table class="ft27-tab" style="margin-top:6px"><tr><th>Data</th><th>Prova</th><th>Acerto</th><th>Tempo</th></tr>${H.slice(-15).reverse().map(h => `<tr><td>${new Date(h.fim).toLocaleDateString("pt-BR")}</td><td>${esc(h.titulo)}</td><td><b>${h.acertos}/${h.n}</b> (${Math.round(h.acertos / h.n * 100)}%)</td><td>${fmt(h.usado)}</td></tr>`).join("")}</table></div>`;
+    return `<div class="card"><span class="card-title">🗂 Meus simulados</span><table class="ft27-tab" style="margin-top:6px"><tr><th>Data</th><th>Simulado</th><th>Resultado</th><th>Tempo</th></tr>${H.slice(-20).reverse().map(h => `<tr><td>${new Date(h.fim).toLocaleDateString("pt-BR")}</td><td>${esc(h.nome)}</td><td><b>${h.ce ? "nota " + h.nota : h.acertos + "/" + h.validas}</b> (${h.pct}%)</td><td>${fmt(h.usado)}</td></tr>`).join("")}</table></div>`;
   }
-  async function iniciar() {
-    const B = $("f28B").value, Mt = $("f28M").value, N = $("f28N").value, qtd = Math.max(1, Math.min(180, +$("f28Q").value || 20)), min = Math.max(0.5, +$("f28T").value || 3), modo = $("f28O").value;
-    sj("ft28_cfg", { qtd, min }); $("f28Info").textContent = "Sorteando questões…";
-    try {
-      let path = "ft_question_bank?select=id,hash,banca,materia,assunto,nivel,question&reports=lt.3&limit=3000";
-      if (B) path += "&banca=eq." + encodeURIComponent(B); if (Mt) path += "&materia=eq." + encodeURIComponent(Mt); if (N) path += "&nivel=eq." + N;
-      let rows = (await FT.rest(path)).filter(r => r.question && Array.isArray(r.question.opcoes) && r.question.opcoes.length >= 2 && r.question.correta);
-      const feitas = lj("ft28_feitas", {});
-      if (modo === "novas") { const nv = rows.filter(r => !feitas[r.hash]); if (nv.length >= qtd) rows = nv; else rows = nv.concat(rows.filter(r => feitas[r.hash]).sort(() => Math.random() - .5)); }
-      if (modo === "erradas") rows = rows.filter(r => feitas[r.hash] === "x");
-      if (!rows.length) return ($("f28Info").textContent = "Nenhuma questão com esses filtros.");
-      if (modo !== "novas") rows.sort(() => Math.random() - .5); else rows = rows.slice(0, Math.max(qtd * 3, qtd)).sort(() => Math.random() - .5);
-      const sel = rows.slice(0, qtd);
-      P = { titulo: [B || "Todas as bancas", Mt || "todas as matérias", N ? { facil: "fácil", medio: "médio", dificil: "difícil" }[N] : ""].filter(Boolean).join(" · "), qs: sel.map(r => ({ hash: r.hash, materia: r.materia, assunto: r.assunto, q: r.question })),
-        resp: {}, cut: {}, flag: {}, tq: {}, i: 0, total: Math.round(qtd * min * 60), usado: 0, ini: Date.now(), ultimo: Date.now() };
-      if (sel.length < qtd) toast(`Só havia ${sel.length} questões com esses filtros.`);
-      sj(KA, P); abrir();
-    } catch (e) { $("f28Info").textContent = "⚠️ " + (e.message || e); }
+  function iniciar() {
+    const n = Math.max(1, Math.min(200, +$("f28N").value || 90)), alt = $("f28Alt").value, h = +$("f28H").value || 0, m = +$("f28M").value || 0;
+    sj("ft28_cfg2", { n, alt, h, m });
+    S = { nome: $("f28Nome").value.trim() || "Simulado " + new Date().toLocaleDateString("pt-BR"), n, alt, total: (h * 60 + m) * 60, usado: 0, gab: lerGab($("f28G").value, n, alt), resp: {}, duv: {}, pausa: false, ini: Date.now(), ultimo: Date.now(), marcas: {} };
+    sj(KA, S); abrir();
   }
-  /* ---------- tela da prova ---------- */
-  function contar() { const now = Date.now(), d = (now - P.ultimo) / 1000; P.ultimo = now; if (d > 0 && d < 30) { P.usado += d; P.tq[P.i] = (P.tq[P.i] || 0) + d; } }
+  function contar() { const now = Date.now(), d = (now - S.ultimo) / 1000; S.ultimo = now; if (!S.pausa && d > 0 && d < 30) S.usado += d; }
   function abrir() {
     let x = $("ft28X"); if (!x) { x = document.createElement("div"); x.id = "ft28X"; x.className = "ft28-x"; document.body.appendChild(x); }
-    P.ultimo = Date.now(); desenhar(); clearInterval(tick);
-    tick = setInterval(() => { if (!P) return; contar(); sj(KA, P); const r = P.total - P.usado, t = $("f28Rel"); if (t) { t.textContent = fmt(r); t.classList.toggle("low", r < 300); } const pb = $("f28Pb"); if (pb) pb.style.width = Math.min(100, P.usado / P.total * 100) + "%"; if (r <= 0) { toast("⏰ Tempo esgotado! Prova entregue."); entregar(true); } }, 1000);
+    S.ultimo = Date.now(); desenhar(); clearInterval(tick);
+    tick = setInterval(() => { if (!S) return; contar(); sj(KA, S); const r = S.total ? S.total - S.usado : S.usado, t = $("f28Rel");
+      if (t) { t.textContent = fmt(r); t.classList.toggle("low", !!S.total && r < 900); } const pb = $("f28Pb"); if (pb && S.total) pb.style.width = Math.min(100, S.usado / S.total * 100) + "%";
+      if (S.total && r <= 0 && !S.acabou) { S.acabou = true; toast("⏰ Tempo esgotado! Termine de marcar e entregue."); try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} } }, 1000);
   }
   function desenhar() {
-    const x = $("ft28X"); if (!x || !P) return; const it = P.qs[P.i], q = it.q, n = P.qs.length, resp = Object.keys(P.resp).length;
-    const tab = q.tabela_dados && q.tabela_dados.cabecalhos ? `<table class="ft27-tab" style="margin:8px 0"><tr>${q.tabela_dados.cabecalhos.map(h => `<th>${esc(h)}</th>`).join("")}</tr>${(q.tabela_dados.linhas || []).map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>` : "";
-    x.innerHTML = `<div class="ft28-hd"><b>📝 ${esc(P.titulo)}</b><span class="p"><i id="f28Pb" style="width:${Math.min(100, P.usado / P.total * 100)}%"></i></span><span class="t" id="f28Rel">${fmt(P.total - P.usado)}</span><button class="btn btn-sm" onclick="FT28.sair()">Sair</button></div>
-      <div class="ft28-bd"><div class="ft28-q"><div class="muted-sm"><b>Questão ${P.i + 1} de ${n}</b> · ${esc(it.materia)}${it.assunto ? " · " + esc(it.assunto) : ""} · ${esc(q.banca || "")}</div>
-        ${q.texto_longo_banca ? `<div class="tb">${esc(q.texto_longo_banca)}</div>` : ""}${q.contexto ? `<div class="tb">${esc(q.contexto)}</div>` : ""}${tab}${q.grafico && window.ftGraficoSVG ? ftGraficoSVG(q.grafico) : ""}
-        <div class="en">${esc(q.enunciado)}</div>
-        ${q.opcoes.map(o => `<div class="ft28-alt ${P.resp[P.i] === o.letra ? "on" : ""} ${(P.cut[P.i] || []).includes(o.letra) ? "cut" : ""}" onclick="FT28.marcar('${o.letra}')"><b>${o.letra}</b><span>${esc(o.texto)}</span><button class="cx" title="Riscar alternativa" onclick="event.stopPropagation();FT28.riscar('${o.letra}')">✂</button></div>`).join("")}
-        <div class="ft28-nav"><button class="btn" ${P.i ? "" : "disabled"} onclick="FT28.ir(${P.i - 1})">◀ Anterior</button><button class="btn" onclick="FT28.flag()">${P.flag[P.i] ? "🟠 Desmarcar revisão" : "🚩 Revisar depois"}</button>${P.i < n - 1 ? `<button class="btn btn-primary" onclick="FT28.ir(${P.i + 1})">Próxima ▶</button>` : `<button class="btn btn-primary" onclick="FT28.entregar()">✅ Entregar</button>`}</div></div>
-      <div class="ft28-side"><b>🧾 Cartão-resposta</b><div class="muted-sm">${resp}/${n} respondidas · ${Object.values(P.flag).filter(Boolean).length} para revisar</div>
-        <div class="ft28-grid">${P.qs.map((_, k) => `<button class="${P.resp[k] ? "r" : ""} ${k === P.i ? "cur" : ""} ${P.flag[k] ? "f" : ""}" onclick="FT28.ir(${k})">${k + 1}${P.resp[k] ? `<small style="display:block;font-size:.62rem">${P.resp[k]}</small>` : ""}</button>`).join("")}</div>
-        <div class="muted-sm">⏱ Tempo nesta questão: <b>${fmt(P.tq[P.i] || 0)}</b><br>Ritmo ideal: ${fmt(P.total / n)} por questão</div>
-        <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="FT28.entregar()">✅ Entregar prova</button></div></div>`;
+    const x = $("ft28X"); if (!x || !S) return;
+    const letras = S.alt === "ce" ? ["C", "E"] : S.alt === "abcd" ? ["A", "B", "C", "D"] : ["A", "B", "C", "D", "E"], resp = Object.keys(S.resp).length;
+    x.innerHTML = `<div class="ft28-hd"><b>📝 ${esc(S.nome)}</b><span class="p"><i id="f28Pb" style="width:${S.total ? Math.min(100, S.usado / S.total * 100) : 0}%"></i></span>
+        <span class="t" id="f28Rel">${fmt(S.total ? S.total - S.usado : S.usado)}</span><button class="btn btn-sm" onclick="FT28.pausar()">${S.pausa ? "▶ Retomar" : "⏸ Pausar"}</button><button class="btn btn-sm" onclick="FT28.sair()">Sair</button></div>
+      <div style="overflow:auto;padding:14px"><div class="card"><div class="ft27-top"><b>🧾 Cartão-resposta</b><span class="muted-sm">${resp}/${S.n} marcadas · ${Object.values(S.duv).filter(Boolean).length} com dúvida · toque no nº para marcar dúvida</span></div>
+        <div class="ft28-cart">${Array.from({ length: S.n }, (_, i) => `<div class="ft28-lin ${S.duv[i] ? "duv" : ""}"><button class="nq" onclick="FT28.duvida(${i})">${String(i + 1).padStart(2, "0")}</button>${letras.map(l => `<button class="bo ${S.resp[i] === l ? "on" : ""}" onclick="FT28.marcar(${i},'${l}')">${l}</button>`).join("")}</div>`).join("")}</div>
+        <div class="ft28-nav"><span class="muted-sm">${S.pausa ? "⏸ Cronômetro pausado" : "⏱ Tempo correndo"} · usado ${fmt(S.usado)}</span><button class="btn btn-primary" onclick="FT28.entregar()">✅ Entregar e corrigir</button></div></div></div>`;
   }
-  function marcar(l) { contar(); P.resp[P.i] = P.resp[P.i] === l ? undefined : l; if (!P.resp[P.i]) delete P.resp[P.i]; sj(KA, P); desenhar(); }
-  function riscar(l) { const c = P.cut[P.i] || []; P.cut[P.i] = c.includes(l) ? c.filter(x => x !== l) : c.concat(l); sj(KA, P); desenhar(); }
-  function ir(k) { contar(); if (k < 0 || k >= P.qs.length) return; P.i = k; sj(KA, P); desenhar(); const q = document.querySelector(".ft28-q"); if (q) q.scrollTop = 0; }
-  function flag() { P.flag[P.i] = !P.flag[P.i]; sj(KA, P); desenhar(); }
-  function sair() { contar(); sj(KA, P); clearInterval(tick); $("ft28X")?.remove(); toast("Prova salva. Continue quando quiser em 📝 Prova (o tempo fica pausado)."); render(); }
-  function entregar(auto) {
-    const falt = P.qs.length - Object.keys(P.resp).length;
-    if (!auto && falt && !confirm(`Ainda há ${falt} questão(ões) em branco. Entregar mesmo assim?`)) return;
-    contar(); clearInterval(tick);
-    const res = P.qs.map((it, k) => ({ ...it, r: P.resp[k] || null, ok: P.resp[k] === it.q.correta, t: P.tq[k] || 0 }));
-    const feitas = lj("ft28_feitas", {}); res.forEach(x => { feitas[x.hash] = x.ok ? "v" : "x"; }); sj("ft28_feitas", feitas);
-    const ac = res.filter(x => x.ok).length, H = lj(KH, []);
-    H.push({ titulo: P.titulo, n: res.length, acertos: ac, usado: Math.round(P.usado), total: P.total, fim: Date.now(), porMat: res.reduce((o, x) => { const g = o[x.materia] || (o[x.materia] = [0, 0]); g[1]++; if (x.ok) g[0]++; return o; }, {}) });
-    sj(KH, H.slice(-100)); localStorage.removeItem(KA);
-    relatorio(res, P); P = null;
-  }
-  function relatorio(res, Pp) {
+  function marcar(i, l) { contar(); if (S.resp[i] === l) delete S.resp[i]; else { S.resp[i] = l; S.marcas[i] = Math.round(S.usado); } sj(KA, S); desenhar(); }
+  function duvida(i) { S.duv[i] = !S.duv[i]; sj(KA, S); desenhar(); }
+  function pausar() { contar(); S.pausa = !S.pausa; sj(KA, S); desenhar(); }
+  function sair() { contar(); S.pausa = true; sj(KA, S); clearInterval(tick); $("ft28X")?.remove(); toast("Simulado salvo e pausado. Continue em 📝 Simulado."); render(); }
+  function entregar() {
+    contar();
+    if (!S.gab.some(Boolean)) {
+      const g = prompt("Cole o gabarito para corrigir (ex.: ABCDA… ou 1-A 2-B…):", ""); if (g === null) return;
+      S.gab = lerGab(g, S.n, S.alt); if (!S.gab.some(Boolean)) return toast("Não consegui ler o gabarito.", "danger");
+    }
+    const falt = S.n - Object.keys(S.resp).length;
+    if (falt && !confirm(`${falt} questão(ões) em branco. Entregar mesmo assim?`)) return;
+    clearInterval(tick);
+    const itens = Array.from({ length: S.n }, (_, i) => { const g = S.gab[i], r = S.resp[i] || ""; return { i, g, r, anul: g === "X", sem: !g, ok: !!g && g !== "X" && r === g, duv: !!S.duv[i] }; });
+    const validas = itens.filter(x => !x.anul && !x.sem), ac = validas.filter(x => x.ok).length, br = validas.filter(x => !x.r).length, er = validas.length - ac - br;
+    const ce = S.alt === "ce", nota = ce ? ac - er : null, pct = validas.length ? Math.round((ce ? Math.max(0, nota) : ac) / validas.length * 100) : 0;
+    const duvAc = itens.filter(x => x.duv && x.ok).length, duvT = itens.filter(x => x.duv && !x.anul && !x.sem).length;
+    const H = lj(KH, []); H.push({ nome: S.nome, fim: Date.now(), usado: Math.round(S.usado), total: S.total, validas: validas.length, acertos: ac, erros: er, brancos: br, ce, nota, pct }); sj(KH, H.slice(-100));
+    localStorage.removeItem(KA);
     const x = $("ft28X") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "ft28X", className: "ft28-x" }));
-    const n = res.length, ac = res.filter(r => r.ok).length, br = res.filter(r => !r.r).length, pc = Math.round(ac / n * 100);
-    const grp = f => { const o = {}; res.forEach(r => { const k = f(r) || "—"; const g = o[k] || (o[k] = { a: 0, n: 0, t: 0 }); g.n++; g.t += r.t; if (r.ok) g.a++; }); return o; };
-    const bar = o => Object.entries(o).sort((a, b) => a[1].a / a[1].n - b[1].a / b[1].n).map(([k, g]) => { const p = Math.round(g.a / g.n * 100), c = p >= 80 ? "#16a34a" : p >= 65 ? "#f59e0b" : "#ef4444"; return `<div class="ft27-row"><span class="n" title="${esc(k)}">${esc(k)}</span><span class="t"><i style="width:${p}%;background:${c}"></i><em></em></span><span class="v">${p}% <small>${g.a}/${g.n}</small></span></div>`; }).join("");
-    const lentas = res.map((r, k) => ({ ...r, k })).sort((a, b) => b.t - a.t).slice(0, 3);
-    x.innerHTML = `<div class="ft28-hd"><b>📊 Resultado — ${esc(Pp.titulo)}</b><span class="p"></span><button class="btn btn-sm" onclick="document.getElementById('ft28X').remove();FT28.render()">Fechar</button></div>
-      <div style="overflow:auto;padding:14px"><div class="card"><div class="ft28-kpi"><div><small>Acertos</small><b>${ac}/${n}</b><small>${pc}%</small></div><div><small>Erros</small><b>${n - ac - br}</b><small>${br} em branco</small></div><div><small>Tempo usado</small><b>${fmt(Pp.usado)}</b><small>de ${fmt(Pp.total)}</small></div><div><small>Média por questão</small><b>${fmt(Pp.usado / n)}</b><small>ideal ${fmt(Pp.total / n)}</small></div></div>
-        <div class="ft27-dica" style="margin-top:10px">💡 ${pc >= 80 ? "Excelente! Mantenha o ritmo e foque nas poucas frentes que errou." : pc >= 65 ? "Bom caminho. Revise as frentes em vermelho abaixo antes da próxima prova." : "Abaixo da meta de 65%: transforme cada erro em revisão e refaça só as erradas em 3 dias (opção “Só as que já errei”)."} Questões mais demoradas: ${lentas.map(l => `Q${l.k + 1} (${fmt(l.t)})`).join(", ")}.</div></div>
-      <div class="card"><span class="card-title">🎯 Por matéria</span>${bar(grp(r => r.materia))}</div>
-      <div class="card"><span class="card-title">🔎 Por assunto</span>${bar(grp(r => r.assunto))}</div>
-      <div class="card"><span class="card-title">🧾 Gabarito comentado</span>${res.map((r, k) => `<details class="ft28-rq" style="border-left:4px solid ${r.ok ? "#16a34a" : r.r ? "#ef4444" : "#9ca3af"}"><summary><b>Q${k + 1}</b> ${r.ok ? "✅" : r.r ? "❌" : "⬜"} Sua: <b>${r.r || "—"}</b> · Gabarito: <b>${esc(r.q.correta)}</b> · ${fmt(r.t)} · ${esc(r.materia)}${r.assunto ? " — " + esc(r.assunto) : ""}</summary><div style="font-size:.85rem;margin-top:6px;white-space:pre-wrap">${esc(r.q.enunciado)}</div><pre>${esc(r.q.resolucao || "Sem resolução cadastrada.")}</pre></details>`).join("")}</div></div>`;
+    // desempenho por blocos de 10 questões (mostra cansaço / queda de rendimento ao longo da prova)
+    const blocos = []; for (let k = 0; k < S.n; k += 10) { const b = itens.slice(k, k + 10).filter(y => !y.anul && !y.sem); if (b.length) blocos.push([`${k + 1}–${Math.min(S.n, k + 10)}`, b.filter(y => y.ok).length, b.length]); }
+    x.innerHTML = `<div class="ft28-hd"><b>📊 Resultado — ${esc(S.nome)}</b><span class="p"></span><button class="btn btn-sm" onclick="document.getElementById('ft28X').remove();FT28.render()">Fechar</button></div>
+      <div style="overflow:auto;padding:14px"><div class="card"><div class="ft28-kpi">
+        <div><small>${ce ? "Nota (certas − erradas)" : "Acertos"}</small><b>${ce ? nota : ac + "/" + validas.length}</b><small>${pct}%</small></div>
+        <div><small>Erros</small><b>${er}</b><small>${br} em branco${itens.some(y => y.anul) ? " · " + itens.filter(y => y.anul).length + " anulada(s)" : ""}</small></div>
+        <div><small>Tempo usado</small><b>${fmt(S.usado)}</b><small>${S.total ? "de " + fmt(S.total) : "sem limite"}</small></div>
+        <div><small>Média por questão</small><b>${fmt(S.usado / S.n)}</b><small>${S.total ? "disponível " + fmt(S.total / S.n) : ""}</small></div></div>
+        ${duvT ? `<div class="ft27-dica" style="margin-top:10px">🤔 Nas ${duvT} questões que você marcou como dúvida, acertou ${duvAc} (${Math.round(duvAc / duvT * 100)}%). ${duvAc / duvT >= 0.5 ? "Seu chute está bom: confie mais na primeira impressão." : "Nas dúvidas você está errando mais: revise esses conteúdos primeiro."}</div>` : ""}
+        ${ce && er > ac / 3 ? `<div class="ft27-dica">⚠️ No Certo/Errado cada erro anula um acerto. Deixe em branco quando não tiver segurança.</div>` : ""}</div>
+      ${blocos.length > 1 ? `<div class="card"><span class="card-title">📉 Rendimento ao longo da prova</span><p class="muted-sm">Acerto a cada 10 questões. Se cai no final, é sinal de cansaço ou de falta de tempo.</p>${blocos.map(([n, a, t]) => { const p = Math.round(a / t * 100), c = p >= 80 ? "#16a34a" : p >= 65 ? "#f59e0b" : "#ef4444"; return `<div class="ft27-row"><span class="n">Questões ${n}</span><span class="t"><i style="width:${p}%;background:${c}"></i><em></em></span><span class="v">${p}% <small>${a}/${t}</small></span></div>`; }).join("")}</div>` : ""}
+      <div class="card"><span class="card-title">🧾 Correção questão a questão</span><div class="ft28-cor">${itens.map(y => `<span class="${y.anul || y.sem ? "an" : y.ok ? "ok" : y.r ? "er" : "br"}" title="${y.anul ? "anulada" : y.sem ? "sem gabarito" : "sua: " + (y.r || "—") + " · gabarito: " + y.g}"><b>${y.i + 1}</b>${y.r || "—"}${!y.ok && !y.anul && !y.sem ? `<small>→${y.g}</small>` : ""}${y.duv ? "🤔" : ""}</span>`).join("")}</div>
+        <p class="muted-sm" style="margin-top:8px">Verde = acerto · vermelho = erro (→ resposta certa) · cinza = em branco · tracejado = anulada/sem gabarito.</p>
+        <div class="ft27-dica">✍️ Erradas ou em branco para revisar: ${itens.filter(y => !y.ok && !y.anul && !y.sem).map(y => y.i + 1).join(", ") || "nenhuma 🎉"}</div></div></div>`;
+    S = null;
   }
-  function retomar() { P = lj(KA, null); if (P) abrir(); }
-  function descartar() { if (confirm("Descartar a prova em andamento?")) { localStorage.removeItem(KA); render(); } }
+  function retomar() { S = lj(KA, null); if (S) abrir(); }
+  function descartar() { if (confirm("Descartar o simulado em andamento?")) { localStorage.removeItem(KA); render(); } }
   function montar() {
     if ($("tab-prova")) return;
     const after = document.querySelector('.nav-btn[data-tab="quinzena"]') || document.querySelector('.nav-btn[data-tab="inicio"]');
-    if (after) { const b = document.createElement("button"); b.className = "nav-btn"; b.dataset.tab = "prova"; b.setAttribute("aria-label", "Modo Prova"); b.innerHTML = `📝 <span>Prova</span>`; after.after(b); b.addEventListener("click", () => App.switchTab("prova")); }
+    if (after) { const b = document.createElement("button"); b.className = "nav-btn"; b.dataset.tab = "prova"; b.setAttribute("aria-label", "Simulado"); b.innerHTML = `📝 <span>Simulado</span>`; after.after(b); b.addEventListener("click", () => App.switchTab("prova")); }
     const sec = document.createElement("section"); sec.id = "tab-prova"; sec.className = "tab-panel"; sec.innerHTML = `<div id="ft28Root"></div>`; ($("tab-inicio"))?.after(sec);
   }
   function init() {
-    if (!window.App || !App.renderTab || !window.FT || !FT.rest) return setTimeout(init, 400);
+    if (!window.App || !App.renderTab) return setTimeout(init, 400);
     const rt = App.renderTab.bind(App); App.renderTab = function (t) { if (t === "prova") return render(); return rt(t); };
     montar(); setInterval(montar, 5000);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 4200)); else setTimeout(init, 4200);
-  return { render, iniciar, marcar, riscar, ir, flag, sair, entregar, retomar, descartar };
+  return { render, iniciar, prever, marcar, duvida, pausar, sair, entregar, retomar, descartar };
 })();
 window.FT28 = FT28;
 </script>
