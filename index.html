@@ -1724,7 +1724,7 @@ setInterval(() => { if (window.FT_TRIAL) { window.FT_TRIAL.ativo = Date.now() < 
 </script>
 <style id="ft27-sem-simulados">
 /* v27: aba Simulados removida do menu (o motor continua por dentro para o diagnóstico e o caderno de erros) */
-.nav-btn[data-tab="simulados"] { display: none !important; }
+.nav-btn[data-tab="simulados"], .nav-btn[data-tab="atlas"], .nav-btn[data-tab="assinantes"] { display: none !important; }
 </style>
 </head>
 <body>
@@ -8400,6 +8400,7 @@ const VipCloud = (() => {
       ftDesafios: readRaw("ft20_desafios"),
       ftVest: readRaw("ft23_vest"),
       ftRevisoes: readRaw("ft26_revisoes"),
+      ftCrono: readRaw("ft27_crono"),
       ftExtras: { mgRedacoes: readRaw("mg_v10_redacoes") || [], favs: readRaw("ft18_favs") || [], fonte: readRaw("ft18_font"), relatorios: readRaw("ft20_relatorios") || [], diags: readRaw("ft25_diags") || [], iaLim: readRaw("ft23_ia_lim"), onboard: readRaw("ft25_onboard") }
     };
   }
@@ -8530,6 +8531,7 @@ const VipCloud = (() => {
     out.mgExam = L.mgExam || R.mgExam || null;
     const novo = (a, b) => (!a ? b || null : !b ? a : ((Number(b.atualizadoEm) || 0) > (Number(a.atualizadoEm) || 0) ? b : a));
     out.ftPlano = novo(L.ftPlano, R.ftPlano); out.ftDesafios = novo(L.ftDesafios, R.ftDesafios); out.ftVest = novo(L.ftVest, R.ftVest); out.ftRevisoes = novo(L.ftRevisoes, R.ftRevisoes);
+    { const a = L.ftCrono, b = R.ftCrono; if (a || b) { const base = novo(a, b) || {}; const reg = Object.assign({}, (a && a.reg) || {}); Object.entries((b && b.reg) || {}).forEach(([k, v]) => { if (!reg[k] || (v.at || 0) > (reg[k].at || 0)) reg[k] = v; }); out.ftCrono = Object.assign({}, base, { reg }); } }
     { // v25: junta dados extras sem perder nada (listas por "at", valores simples preferem o aparelho atual)
       const a = L.ftExtras || {}, b = R.ftExtras || {}, ex = {};
       const uniao = (x, y) => { const m = new Map(); [...(Array.isArray(y) ? y : []), ...(Array.isArray(x) ? x : [])].forEach(v => m.set(v && typeof v === "object" ? (v.at || JSON.stringify(v)) : v, v)); return [...m.values()].sort((p, q) => ((q && q.at) || 0) - ((p && p.at) || 0)); };
@@ -8550,7 +8552,7 @@ const VipCloud = (() => {
       const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
       set("mg_v9_error_notebook", m.mgErrors); set("mg_v10_hist", m.mgHist); set("mg_v10_revisar", m.mgRevisar);
       set("mg_v10_bank_seen", m.mgSeen); set("mg_v10_pdf_pending", m.mgPdfPending); set("ft13_bizuario", m.mgBizu || []);
-      if (m.ftPlano) set("ft19_plano", m.ftPlano); if (m.ftDesafios) set("ft20_desafios", m.ftDesafios); if (m.ftVest) set("ft23_vest", m.ftVest); if (m.ftRevisoes) set("ft26_revisoes", m.ftRevisoes);
+      if (m.ftPlano) set("ft19_plano", m.ftPlano); if (m.ftDesafios) set("ft20_desafios", m.ftDesafios); if (m.ftVest) set("ft23_vest", m.ftVest); if (m.ftRevisoes) set("ft26_revisoes", m.ftRevisoes); if (m.ftCrono) set("ft27_crono", m.ftCrono);
       if (m.ftExtras) { const e = m.ftExtras; set("mg_v10_redacoes", e.mgRedacoes || []); set("ft18_favs", e.favs || []); set("ft20_relatorios", e.relatorios || []); set("ft25_diags", e.diags || []); if (e.fonte != null) set("ft18_font", e.fonte); if (e.iaLim != null) set("ft23_ia_lim", e.iaLim); if (e.onboard != null) set("ft25_onboard", e.onboard); }
       if (window.FT13 && FT13.onBizu) try { FT13.onBizu(); } catch (e) {}
       if (m.mgExam && !local.mgExam) set("mg_v9_exam_state", m.mgExam);
@@ -12765,7 +12767,7 @@ const FT19 = (() => {
     { id: "mais", ic: "☰", nome: "Mais", tabs: [] }
   ];
   const grupoDe = tab => (GRUPOS.find(g => g.tabs.includes(tab)) || GRUPOS.find(g => g.id === "mais")).id;
-  function navBtns() { return [...document.querySelectorAll("nav.sidebar .nav-btn[data-tab]")].filter(b => b.style.display !== "none" && b.dataset.tab !== "simulados"); }
+  function navBtns() { return [...document.querySelectorAll("nav.sidebar .nav-btn[data-tab]")].filter(b => b.style.display !== "none" && !["simulados", "atlas", "assinantes"].includes(b.dataset.tab)); }
   function abrirGrupo(gid) {
     const g = GRUPOS.find(x => x.id === gid);
     let bts = navBtns().filter(b => grupoDe(b.dataset.tab) === gid);
@@ -14306,6 +14308,237 @@ const FTAudioBG = (() => {
   return { gravar, estado: () => ({ pronto: pronto(camadas()), ativo, baking, prog: { ...prog } }) };
 })();
 window.FTAudioBG = FTAudioBG;
+</script>
+
+<style id="ft27-css">
+.ft27-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ft27-seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.ft27-seg button{border:0;border-radius:999px;padding:7px 13px;font-weight:700;font-size:.82rem;background:var(--bg-secondary,#f1ecfb);color:inherit;cursor:pointer}.ft27-seg button.on{background:var(--primary,#7c3aed);color:#fff}
+.ft27-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:8px 0}.ft27-dias button{border:1px solid var(--border,#e5e7eb);background:var(--card-bg,#fff);border-radius:12px;padding:6px 2px;cursor:pointer;color:inherit;font-size:.72rem;line-height:1.25}
+.ft27-dias button b{display:block;font-size:.85rem}.ft27-dias button.on{background:var(--primary,#7c3aed);color:#fff;border-color:transparent}.ft27-dias button.hj{outline:2px solid #f59e0b}.ft27-dias button.ok{border-color:#16a34a}
+.ft27-bar{height:9px;border-radius:9px;background:var(--bg-secondary,#eee);overflow:hidden;margin:6px 0}.ft27-bar i{display:block;height:100%;background:linear-gradient(90deg,#7c3aed,#a855f7)}
+.ft27-blk{border:1px solid var(--border,#e5e7eb);border-left:5px solid var(--c);border-radius:14px;padding:10px 12px;margin:9px 0;background:var(--card-bg,#fff)}
+.ft27-blk.feito{opacity:.92;background:color-mix(in srgb,var(--c) 7%,var(--card-bg,#fff))}
+.ft27-bh{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.ft27-bh small{display:block;color:var(--text-muted,#6b7280);font-size:.74rem;font-weight:700;letter-spacing:.02em}
+.ft27-bh b{font-size:.95rem}.ft27-meta{font-size:.75rem;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--bg-secondary,#f1ecfb);white-space:nowrap}
+.ft27-esc{font-size:.76rem;color:var(--text-muted,#6b7280);margin:4px 0}.ft27-esc summary{cursor:pointer;font-weight:700}
+.ft27-in{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.ft27-in label{font-size:.68rem;font-weight:700;color:var(--text-muted,#6b7280)}.ft27-in input{width:100%;padding:7px;border-radius:9px;border:1px solid var(--border,#ddd);font-size:.9rem;background:var(--input-bg,#fff);color:inherit}
+.ft27-err{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:.72rem;align-items:center}.ft27-err input{width:46px;padding:5px;border-radius:8px;border:1px solid var(--border,#ddd);background:var(--input-bg,#fff);color:inherit}
+.ft27-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}.ft27-pct{font-weight:900;font-size:.95rem;padding:3px 9px;border-radius:9px}
+.p-ok{background:#dcfce7;color:#166534}.p-mid{background:#fef3c7;color:#92400e}.p-low{background:#fee2e2;color:#991b1b}.p-nd{background:var(--bg-secondary,#eee);color:var(--text-muted,#777)}
+.ft27-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.ft27-kpis div{border:1px solid var(--border,#e5e7eb);border-radius:14px;padding:10px;background:var(--card-bg,#fff)}.ft27-kpis b{display:block;font-size:1.35rem}.ft27-kpis small{color:var(--text-muted,#6b7280);font-size:.72rem;font-weight:700}
+.ft27-row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.82rem}.ft27-row .n{width:118px;flex:none;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ft27-row .t{flex:1;height:14px;border-radius:7px;background:var(--bg-secondary,#eee);position:relative;overflow:hidden}.ft27-row .t i{position:absolute;left:0;top:0;bottom:0;border-radius:7px}.ft27-row .t em{position:absolute;top:-2px;bottom:-2px;left:70%;width:2px;background:#111;opacity:.35}.ft27-row .v{width:64px;text-align:right;font-weight:800;flex:none}
+.ft27-tab{width:100%;border-collapse:collapse;font-size:.75rem}.ft27-tab th,.ft27-tab td{border-bottom:1px solid var(--border,#eee);padding:5px 4px;text-align:left}.ft27-tab th{font-size:.68rem;color:var(--text-muted,#6b7280)}
+.ft27-dica{border-radius:12px;padding:10px 12px;background:#fff7ed;color:#7c2d12;font-size:.8rem;margin:8px 0}
+@media (min-width:700px){.ft27-kpis{grid-template-columns:repeat(4,1fr)}}
+</style>
+<script id="ft27-js">
+/* ===== FOCO TOTAL v27 — 📋 Minha Quinzena (cronograma oficial do Lucca, só na conta do administrador) =====
+   Matriz quinzenal (Semana 1 e 2, segunda a sábado) com registro por bloco: feito, questões, acertos, tempo, motivo dos erros,
+   nota de redação e simulados. Estatísticas por disciplina, frente, ciclo, dia da semana e ritmo. Erros viram revisões 1-7-15-30. */
+const FT27 = (() => {
+  const TPL = [[1,1,"Matemática","01_Matemática Básica",25,"q","Conjuntos, operações, potenciação/radiciação, produtos notáveis, razão/proporção, regra de três, %, MMC/MDC, unidades e escalas."],[1,1,"Física","01_Cinemática",25,"q","MU, MUV, queda livre, lançamentos, cinemática vetorial, MCU/MCUV, vetores, análise dimensional e ordem de grandeza."],[1,1,"Química","01_Química Geral",25,"q","Estados físicos, misturas/separação, atomística, tabela periódica, ligações, VSEPR, polaridade, forças intermoleculares e Radioatividade."],[1,1,"Biologia","01_Bio Geral 1",25,"q","Bioquímica, citologia, membranas/organelas, metabolismo energético (respiração, fermentação, fotossíntese) e ácidos nucleicos (DNA/RNA/síntese proteica)."],[1,1,"História Geral","01_Pré-História e Antiguidade",15,"q","Pré-História, Antiguidade Oriental (Mesopotâmia, Egito, Hebreus, Fenícios, Persas) e Antiguidade Clássica (Grécia e Roma)."],[1,1,"Linguagens","01_Interpretação Textual e Comunicação",20,"q","Tipologia e gêneros textuais, funções da linguagem, figuras de linguagem, variação linguística, intertextualidade, coesão e coerência."],[1,2,"Matemática","02_Funções",25,"q","Conceito, domínio/imagem, afim, quadrática, modular, exponencial, logarítmica, composta/inversa, equações e inequações."],[1,2,"Física","02_Dinâmica",25,"q","Leis de Newton, atrito, polias/blocos, dinâmica curvilínea (centrípeta), trabalho, potência, energia mecânica, impulso e quantidade de movimento."],[1,2,"Biologia","02_Bio Geral 2",20,"q","Divisão celular (mitose/meiose), anomalias cromossômicas, mutações, gametogênese, ciclos reprodutivos, sistemas reprodutores, ciclo menstrual, contraceptivos e ISTs."],[1,2,"História do Brasil","01_Brasil Colônia",20,"q","Povos indígenas, expansão marítima, economia açucareira/mineradora, escravidão/ quilombos, bandeirantismo, invasões estrangeiras e revoltas coloniais."],[1,2,"Geografia","01_Geografia Física",25,"q","Cartografia, geologia, relevo (Aroldo, Ab'Saber, Ross), solos, clima, hidrografia/bacias do Brasil, domínios morfoclimáticos e impactos ambientais."],[1,2,"Filosofia","01_Filosofia Antiga",15,"q","Mito ao logos, pré-socráticos, sofistas, Sócrates, Platão, Aristóteles e Helenismo (Epicurismo/Carta a Meneceu, Estoicismo, Ceticismo)."],[1,3,"Matemática","03_Sequências e Progressões",20,"q","Leis de formação, PA e PG (termo geral, soma finita/infinita, propriedades), interpolação e aplicações com juros/matemática financeira."],[1,3,"Física","03_Estática, Hidrostática e Gravitação",25,"q","Equilíbrio de ponto/corpo extenso (torque), centro de massa, Stevin, Pascal, Arquimedes, hidrodinâmica (continuidade/Bernoulli), Kepler e Gravitação Universal."],[1,3,"Química","02_Química Inorgânica",25,"q","Ácidos, bases, sais, óxidos, reações inorgânicas, balanceamento, cálculo estequiométrico (pureza, rendimento, excesso), gases (Clapeyron) e fórmulas."],[1,3,"Biologia","03_Ecologia e Evolução",25,"q","Cadeias/teias, pirâmides, ciclos biogeoquímicos, relações ecológicas, sucessão, biomas, impactos ambientais, origem da vida, Lamarck, Darwin, Neodarwinismo e especiação."],[1,3,"História Geral","02_Idade Média",20,"q","Feudalismo, Igreja Católica, Império Bizantino, Islã, Cruzadas, renascimento comercial/urbano, crise do séc. XIV e Reinos Africanos (Mali, Gana, Songhai)."],[1,3,"Sociologia","01_Fundamentos e Clássicos",15,"q","Surgimento da Sociologia, Auguste Comte (Positivismo), Émile Durkheim (fato social/ solidariedade), Karl Marx (classes/mais-valia) e Max Weber (ação social/dominação)."],[1,4,"Matemática","04_Geometria Plana",25,"q","Ângulos, polígonos, triângulos, semelhança, Tales, Pitágoras, Lei dos Senos/ Cossenos, quadriláteros, circunferência, potência de ponto e áreas."],[1,4,"Física","04_Termologia",25,"q","Termometria, dilatação térmica, calorimetria (sensível/latente), trocas de calor, propagação, gases ideais, 1ª e 2ª Leis da Termodinâmica e máquinas térmicas."],[1,4,"Biologia","04_Botânica",20,"q","Briófitas, pteridófitas, gimnospermas, angiospermas (ciclos e evolução), histologia vegetal, fisiologia (transporte, transpiração, fitormônios, fotoperiodismo)."],[1,4,"Filosofia","02_Filosofia Medieval",15,"q","Relação fé e razão, Patrística (Santo Agostinho), Escolástica (São Tomás de Aquino), teoria dos universais e transição ao pensamento renascentista."],[1,4,"Sociologia","02_Cultura e Sociedade",15,"q","Conceito antropológico de cultura, etnocentrismo, relativismo cultural, indústria cultural, meios de comunicação, ideologia e Pierre Bourdieu (habitus/capital cultural)."],[1,4,"Linguagens","02_Gramática (Português)",25,"q","Morfologia, sintaxe (período simples/composto, orações reduzidas), funções do 'se' e 'que', vozes/tempos verbais, concordância, regência, crase e pontuação."],[1,5,"Matemática","05_Análise Combinatória e Probabilidade",25,"q","PFC, arranjo, permutação (simples, circular e com repetição), combinação, inclusãoexclusão, Binômio de Newton, probabilidade condicional e binomial."],[1,5,"Física","05_Óptica",25,"q","Princípios da óptica geométrica, reflexão, espelhos planos/esféricos, refração (Snell), reflexão total, prismas, lentes esféricas, óptica da visão e instrumentos."],[1,5,"Química","03_Físico-Química",30,"q","Soluções, dispersões/coloides, diluição/mistura com reação, coligativas, termoquímica (Hess), cinética, equilíbrio químico/iônico (pH/pOH/Kps/tampão) e eletroquímica."],[1,5,"Biologia","05_Genética",25,"q","1ª e 2ª Leis de Mendel, heredogramas, alelos múltiplos (ABO/Rh), interação gênica, linkage, herança sexual, genética de populações (Hardy-Weinberg) e Biotecnologia."],[1,5,"História do Brasil","02_Brasil Império",20,"q","Período Joanino, Independência, Primeiro Reinado, Período Regencial (revoltas), Segundo Reinado (café, abolição, Guerra do Paraguai, imigração e crise da Monarquia)."],[1,5,"Linguagens","05_Redação (Treino Semanal)",1,"red","Produção dissertativo-argumentativa semanal aplicada ao template pessoal (repertório histórico/geográfico + proposta de intervenção)."],[1,6,"Simulado","SIMULADO COMPLETO (Semana 1)",90,"sim","⚠️ PERGUNTAR ANTES DE GERAR: confirmar banca (ENEM, UFU, UnB, UFG, EsPCEx, AFA) e quantidade exata de questões."],[1,6,"Linguagens","05_Redação (Oficial Cronometrada)",1,"red","Redação oficial cronometrada em condições reais de prova (ENEM / UFU / PAS-UnB)."],[1,6,"Revisão","Correção & Caderno de Erros",0,"rev","Correção aprofundada do simulado, classificação de erros (lacuna, distração, tempo) e alimentação de flashcards."],[2,1,"Matemática","06_Trigonometria",25,"q","Triângulo retângulo, ciclo trigonométrico, identidades, adição/arco duplo, funções trigonométricas (gráficos/período), equações e inequações."],[2,1,"Física","06_Ondulatória",25,"q","MHS (massa-mola e pêndulo), elementos de ondas, reflexão/refração/difração/ interferência/polarização/ressonância, acústica, cordas/tubos sonoros, Doppler e espectro EM."],[2,1,"Química","04_Química Orgânica",30,"q","Cadeias carbônicas, funções orgânicas, nomenclatura IUPAC, petróleo/ craqueamento, isomeria (plana, geométrica, óptica, tautomeria), reações orgânicas, polímeros e bioquímica."],[2,1,"Biologia","06_Zoologia",25,"q","Poríferos, cnidários, platelmintos, nematelmintos, moluscos, anelídeos, artrópodes, equinodermos, cordados, fisiologia comparada entre filos e Verminoses."],[2,1,"História Geral","03_Idade Moderna",20,"q","Absolutismo, Mercantilismo, Expansão Marítima, Civilizações Pré-Colombianas, Renascimento, Reformas Religiosas, Revoluções Inglesas e Iluminismo."],[2,1,"Filosofia","03_Filosofia Moderna",15,"q","Racionalismo (Descartes), Empirismo (Bacon, Locke, Hume), Criticismo (Kant), Contratualistas (Hobbes, Locke, Rousseau), Maquiavel e Montesquieu."],[2,2,"Matemática","07_Estatística",20,"q","Leitura de gráficos e tabelas, frequências, média aritmética/ponderada, mediana, moda, amplitude, variância e desvio-padrão."],[2,2,"Física","07_Eletrostática",25,"q","Carga elétrica, eletrização, Lei de Coulomb, campo elétrico, linhas de força, potencial e DDP, trabalho elétrico, equilíbrio eletrostático, blindagem e capacitores."],[2,2,"Biologia","07_Embriologia e Histologia",20,"q","Tipos de óvulos/clivagens, gástrula/nêurula, folhetos germinativos, anexos embrionários e Histologia Animal completa (epitelial, conjuntivo, muscular e nervoso)."],[2,2,"História do Brasil","03_Brasil República",25,"q","Rep. da Espada, Oligárquica, Era Vargas, Rep. Populista, Regime Militar (1964–85) e Nova República (subcota ≥40% para Vargas/Regime Militar/Nova República) + nota regional."],[2,2,"Geografia","02_Geografia Humana e Econômica",25,"q","Demografia, urbanização, industrialização, estrutura fundiária, agronegócio × agricultura familiar, MATOPIBA, transportes e matriz energética brasileira/mundial."],[2,2,"Sociologia","03_Trabalho, Estratificação e Política",15,"q","Taylorismo, Fordismo, Toyotismo, precarização/uberização, desigualdade, mobilidade social, Estado, cidadania, democracia e movimentos sociais."],[2,2,"Filosofia","04_Filosofia Contemporânea",15,"q","Hegel, Marx, Nietzsche, Existencialismo (Sartre), Fenomenologia, Escola de Frankfurt (Adorno/Horkheimer/Habermas), Hannah Arendt, Foucault, Rawls e Bauman."],[2,3,"Matemática","08_Álgebra Linear Básica",20,"q","Matrizes (operações e inversa), determinantes (Sarrus, Laplace, propriedades) e sistemas lineares (escalonamento, Cramer e discussão SPD/SPI/SI)."],[2,3,"Física","08_Eletrodinâmica",30,"q","Corrente elétrica, 1ª e 2ª Leis de Ohm, potência/consumo (kWh), associação de resistores, curto-circuito, Ponte de Wheatstone, geradores/receptores, Kirchhoff e medidores."],[2,3,"Química","05_Química Ambiental",15,"q","Poluição atmosférica (chuva ácida, efeito estufa, ozônio), tratamento de água/ esgoto, eutrofização/DBO, metais pesados, lixo/reciclagem, biocombustíveis e Química Verde."],[2,3,"Biologia","08_Bio Geral 3",20,"q","Taxonomia, sistemática filogenética (cladogramas), Vírus, Reinos Monera, Protista e Fungi + Programas de Saúde (viroses, bacterioses, protozooses, micoses, epidemiologia)."],[2,3,"História Geral","04_Idade Contemporânea",25,"q","Rev. Industrial, Rev. Francesa, Era Napoleônica, Imperialismo, 1ª e 2ª Guerras, Rev. Russa, Crise 1929, Totalitarismos, Guerra Fria, Rev. Chinesa/Cubana, Descolonização e Nova Ordem."],[2,3,"Linguagens","03_Literatura",20,"q","Teoria literária, escolas literárias (Trovadorismo ao Contemporâneo no Brasil e Portugal) + Obras Obrigatórias (UFU e PAS/UnB)."],[2,3,"Sociologia","04_Sociologia Brasileira",15,"q","Gilberto Freyre, Sérgio Buarque de Holanda, Caio Prado Jr., Florestan Fernandes, Darcy Ribeiro, Abdias do Nascimento, Lélia Gonzalez, racismo estrutural e violência."],[2,4,"Matemática","09_Geometria Espacial",25,"q","Posição, poliedros (Euler), prismas, pirâmides, cilindros, cones, esferas, troncos, inscrição/circunscrição, sólidos de revolução e Cavalieri."],[2,4,"Física","09_Eletromagnetismo",25,"q","Ímãs, campo magnético (fio, espira, solenoide), força magnética (Lorentz, trajetória/ raio/período, fios paralelos), indução (Faraday-Lenz) e transformadores."],[2,4,"Simulado","SIMULADO NATUREZAS",0,"sim","⚠️ PERGUNTAR ANTES DE GERAR: confirmar banca e quantidade de questões (Física + Química + Biologia)."],[2,4,"Linguagens","04_Artes, Educação Física e Inglês",20,"q","História da arte, vanguardas, arte brasileira/contemporânea, cultura corporal/esporte e Interpretação de Textos em Inglês (ENEM/UFU/UnB/Militares)."],[2,4,"Simulado","SIMULADO LINGUAGENS",0,"sim","⚠️ PERGUNTAR ANTES DE GERAR: confirmar banca e quantidade de questões (Português + Literatura + Artes + Inglês)."],[2,4,"Simulado","SIMULADO HUMANAS",0,"sim","⚠️ PERGUNTAR ANTES DE GERAR: confirmar banca e quantidade de questões (História + Geografia + Filosofia + Sociologia)."],[2,5,"Matemática","10_Geometria Analítica",25,"q","Ponto, distância, ponto médio, alinhamento, reta (equações, posições, distância ponto-reta), circunferência, cônicas (elipse, hipérbole, parábola) e vetores/produto escalar."],[2,5,"Matemática","11_Álgebra Avançada",20,"q","Números complexos (algébrica e trigonométrica/Moivre), polinômios (divisão, Teorema do Resto, Briot-Ruffini), equações algébricas e Relações de Girard."],[2,5,"Física","10_Física Moderna",15,"q","Relatividade restrita (dilatação do tempo, contração, E=mc²), efeito fotoelétrico, quantização (Planck/Bohr), dualidade onda-partícula (De Broglie) e fissão/fusão nuclear."],[2,5,"Biologia","09_Sistemas e Fisiologia",25,"q","Digestório, respiratório, circulatório/cardiovascular, excretor, nervoso, sensorial, endócrino, locomotor/muscular e Imunologia (vacinas, soros, anticorpos). [Reprodutor no Bloco 2]."],[2,5,"Geografia","03_Geopolítica e Regionalização",25,"q","Globalização, blocos econômicos, conflitos contemporâneos (Ucrânia, Oriente Médio, EUA–China/Taiwan, BRICS), multilateralismo e Regionalizações do Brasil (IBGE, Complexos, 4 Brasis)."],[2,5,"Filosofia","05_Áreas Temáticas (Filosofia)",15,"q","Ética e moral, bioética, epistemologia/filosofia da ciência, filosofia política, estética, lógica formal e falácias argumentativas."],[2,5,"Linguagens","05_Redação (Treino Semanal)",1,"red","Produção dissertativo-argumentativa semanal aplicada ao template pessoal + revisão de repertório."],[2,6,"Simulado","SIMULADO COMPLETO (Semana 2)",90,"sim","⚠️ PERGUNTAR ANTES DE GERAR: confirmar banca (ENEM, UFU, UnB, UFG, EsPCEx, AFA) e quantidade exata de questões."],[2,6,"Linguagens","05_Redação (Oficial Cronometrada)",1,"red","Redação oficial cronometrada em condições reais de prova."],[2,6,"Revisão","Correção & Caderno de Erros",0,"rev","Correção aprofundada do simulado, diagnóstico quinzenal e ajuste das revisões."]].map((r, i) => ({ i, s: r[0], d: r[1], disc: r[2], frente: r[3], meta: r[4], tipo: r[5], esc: r[6] }));
+  const K = "ft27_crono", DIA = 86400000, ADMIN = "edcleyresolve@gmail.com";
+  const NOMES_DIA = ["", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+  const COR = { "Matemática": "#7c3aed", "Física": "#2563eb", "Química": "#0891b2", "Biologia": "#16a34a", "História Geral": "#b45309", "História do Brasil": "#c2410c", "Geografia": "#65a30d", "Filosofia": "#9333ea", "Sociologia": "#db2777", "Linguagens": "#e11d48", "Simulado": "#0f172a", "Revisão": "#64748b" };
+  const ICO = { "Matemática": "📐", "Física": "⚛️", "Química": "⚗️", "Biologia": "🧬", "História Geral": "🏛️", "História do Brasil": "🇧🇷", "Geografia": "🌎", "Filosofia": "🤔", "Sociologia": "👥", "Linguagens": "📝", "Simulado": "⚔️", "Revisão": "🔁" };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toast = (m, t) => { try { UI.toast(m, t); } catch (e) {} };
+  const ymd = t => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const zero = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const parse = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d).getTime(); };
+  const segunda = t => { const d = new Date(zero(t)); const w = (d.getDay() + 6) % 7; return d.getTime() - w * DIA; };
+  function load() { try { const d = JSON.parse(localStorage.getItem(K) || "null"); if (d && d.reg) return d; } catch (e) {} return { inicio: ymd(segunda(Date.now())), reg: {}, atualizadoEm: 0 }; }
+  function save(d) { d.atualizadoEm = Date.now(); try { localStorage.setItem(K, JSON.stringify(d)); } catch (e) {} try { if (window.VipCloud && VipCloud.schedulePush) VipCloud.schedulePush(); } catch (e) {} }
+  // posição de uma data no ciclo: ciclo (1..), semana (1/2), dia (1=Seg..7=Dom)
+  function pos(t, D) { const ini = parse((D || load()).inicio), n = Math.floor((zero(t) - ini) / DIA); const k = ((n % 14) + 14) % 14; return { ciclo: Math.floor(n / 14) + 1, s: k < 7 ? 1 : 2, d: (k % 7) + 1, data: zero(t) }; }
+  const dataDe = (D, ciclo, s, d) => parse(D.inicio) + ((ciclo - 1) * 14 + (s - 1) * 7 + (d - 1)) * DIA;
+  const chave = (ciclo, b) => ciclo + "|" + b.s + "|" + b.d + "|" + b.frente;
+  const blocos = (s, d) => TPL.filter(b => b.s === s && b.d === d);
+  const pct = (a, q) => q > 0 ? Math.round(a / q * 100) : null;
+  const cls = p => p == null ? "p-nd" : p >= 80 ? "p-ok" : p >= 65 ? "p-mid" : "p-low";
+  function souAdmin() { try { const t = JSON.parse(localStorage.getItem("foco_total_vip_cloud_tokens_v1") || "null"); return String(t && t.user && t.user.email || "").toLowerCase() === ADMIN; } catch (e) { return false; } }
+
+  let vis = "dia", sel = null; // sel = {ciclo,s,d}
+  /* ---------------- registros ---------------- */
+  function todos(D) { // lista de registros com o bloco correspondente
+    const out = [];
+    Object.entries(D.reg).forEach(([k, r]) => { const [c, s, d, ...f] = k.split("|"); const fr = f.join("|"); const b = TPL.find(x => x.s === +s && x.d === +d && x.frente === fr); if (b) out.push({ ciclo: +c, b, r }); });
+    return out;
+  }
+  function setReg(k, patch) { const D = load(); D.reg[k] = Object.assign({}, D.reg[k] || {}, patch, { at: Date.now() }); save(D); }
+  /* ---------------- tela principal ---------------- */
+  function render() {
+    const root = $("ft27Root"); if (!root) return;
+    const D = load(), hoje = pos(Date.now(), D);
+    if (!sel) sel = { ciclo: Math.max(1, hoje.ciclo), s: hoje.s, d: hoje.d === 7 ? 6 : hoje.d };
+    root.innerHTML = `<div class="card"><div class="ft27-top"><div><span class="card-title">📋 Minha Quinzena</span><div class="muted-sm">Ciclo ${sel.ciclo} · Semana ${sel.s} · início ${new Date(parse(D.inicio)).toLocaleDateString("pt-BR")}</div></div>
+      <div style="display:flex;gap:6px"><button class="btn btn-sm" onclick="FT27.mover(-1)">◀</button><button class="btn btn-sm" onclick="FT27.hoje()">Hoje</button><button class="btn btn-sm" onclick="FT27.mover(1)">▶</button></div></div>
+      <div class="ft27-seg">${[["dia", "📅 Dia"], ["semana", "🗓 Semana"], ["stats", "📊 Estatísticas"], ["ajustes", "⚙️ Ajustes"]].map(([k, l]) => `<button class="${vis === k ? "on" : ""}" onclick="FT27.ver('${k}')">${l}</button>`).join("")}</div>
+      ${vis === "dia" || vis === "semana" ? faixaDias(D, hoje) : ""}</div><div id="ft27Body"></div>`;
+    const body = $("ft27Body");
+    body.innerHTML = vis === "dia" ? telaDia(D) : vis === "semana" ? telaSemana(D) : vis === "stats" ? telaStats(D) : telaAjustes(D);
+  }
+  function resumoDia(D, ciclo, s, d) {
+    const bs = blocos(s, d); let feitos = 0, q = 0, a = 0, meta = 0;
+    bs.forEach(b => { const r = D.reg[chave(ciclo, b)] || {}; if (r.feito) feitos++; if (b.tipo === "q") meta += b.meta; if (b.tipo === "q" || b.tipo === "sim") { q += +r.q || 0; a += +r.a || 0; } });
+    return { n: bs.length, feitos, q, a, meta };
+  }
+  function faixaDias(D, hoje) {
+    return `<div class="ft27-dias">${[1, 2, 3, 4, 5, 6, 7].map(d => {
+      if (d === 7) return `<button disabled style="opacity:.55">Dom<b>😴</b>descanso</button>`;
+      const r = resumoDia(D, sel.ciclo, sel.s, d), dt = new Date(dataDe(D, sel.ciclo, sel.s, d));
+      const ehHoje = hoje.ciclo === sel.ciclo && hoje.s === sel.s && hoje.d === d;
+      return `<button class="${sel.d === d ? "on" : ""} ${ehHoje ? "hj" : ""} ${r.feitos === r.n ? "ok" : ""}" onclick="FT27.dia(${d})">${NOMES_DIA[d]} ${dt.getDate()}/${dt.getMonth() + 1}<b>${r.feitos}/${r.n}</b>${r.feitos === r.n ? "✅" : r.q ? r.q + "q" : "—"}</button>`; }).join("")}</div>`;
+  }
+  function telaDia(D) {
+    const bs = blocos(sel.s, sel.d), r0 = resumoDia(D, sel.ciclo, sel.s, sel.d), p = pct(r0.a, r0.q);
+    const dt = new Date(dataDe(D, sel.ciclo, sel.s, sel.d));
+    return `<div class="card"><div class="ft27-top"><b>${["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"][sel.d]}-feira, ${dt.toLocaleDateString("pt-BR")}</b><span class="ft27-pct ${cls(p)}">${p == null ? "—" : p + "%"}</span></div>
+      <div class="muted-sm">${r0.feitos}/${r0.n} blocos · ${r0.q}${r0.meta ? "/" + r0.meta : ""} questões · ${r0.a} acertos</div>
+      <div class="ft27-bar"><i style="width:${r0.meta ? Math.min(100, r0.q / r0.meta * 100) : r0.feitos / r0.n * 100}%"></i></div></div>
+      ${bs.map(b => cartao(D, b)).join("")}
+      <p class="muted-sm" style="margin:6px 4px 14px">Dica: registre logo depois de corrigir cada bloco. Abaixo de 65% de acerto o bloco fica vermelho e já sugere uma revisão 1-7-15-30.</p>`;
+  }
+  function cartao(D, b) {
+    const k = chave(sel.ciclo, b), r = D.reg[k] || {}, p = pct(+r.a || 0, +r.q || 0), c = COR[b.disc] || "#7c3aed", id = "k" + b.i;
+    const metaTxt = b.tipo === "q" ? b.meta + "q" : b.tipo === "red" ? "1 redação" : b.tipo === "sim" ? (b.meta ? b.meta + "q*" : "simulado*") : "revisão";
+    let campos = "";
+    if (b.tipo === "q" || b.tipo === "sim") campos = `<div class="ft27-in">
+        ${b.tipo === "sim" ? `<div style="grid-column:span 4"><label>Banca / prova</label><input value="${esc(r.banca || "")}" placeholder="ENEM, UFU, PAS…" onchange="FT27.campo('${esc(k)}','banca',this.value)"></div>` : ""}
+        <div><label>Feitas</label><input type="number" min="0" inputmode="numeric" value="${r.q ?? ""}" placeholder="${b.meta || ""}" onchange="FT27.campo('${esc(k)}','q',this.value)"></div>
+        <div><label>Acertos</label><input type="number" min="0" inputmode="numeric" value="${r.a ?? ""}" onchange="FT27.campo('${esc(k)}','a',this.value)"></div>
+        <div><label>Tempo (min)</label><input type="number" min="0" inputmode="numeric" value="${r.min ?? ""}" onchange="FT27.campo('${esc(k)}','min',this.value)"></div>
+        <div><label>Acerto</label><div class="ft27-pct ${cls(p)}" style="text-align:center;margin-top:2px">${p == null ? "—" : p + "%"}</div></div></div>
+        ${(+r.q || 0) > (+r.a || 0) ? `<div class="ft27-err">Erros por motivo: <label>Não sabia <input type="number" min="0" value="${r.lac ?? ""}" onchange="FT27.campo('${esc(k)}','lac',this.value)"></label><label>Distração <input type="number" min="0" value="${r.dis ?? ""}" onchange="FT27.campo('${esc(k)}','dis',this.value)"></label><label>Tempo <input type="number" min="0" value="${r.tem ?? ""}" onchange="FT27.campo('${esc(k)}','tem',this.value)"></label></div>` : ""}`;
+    if (b.tipo === "red") campos = `<div class="ft27-in"><div style="grid-column:span 2"><label>Nota (0–1000)</label><input type="number" min="0" max="1000" value="${r.nota ?? ""}" onchange="FT27.campo('${esc(k)}','nota',this.value)"></div><div style="grid-column:span 2"><label>Tempo (min)</label><input type="number" min="0" value="${r.min ?? ""}" onchange="FT27.campo('${esc(k)}','min',this.value)"></div></div>`;
+    return `<div class="ft27-blk ${r.feito ? "feito" : ""}" style="--c:${c}"><div class="ft27-bh"><div><small>${ICO[b.disc] || ""} ${esc(b.disc.toUpperCase())}</small><b>${esc(b.frente)}</b></div><span class="ft27-meta">${metaTxt}</span></div>
+      ${b.esc ? `<details class="ft27-esc"><summary>Escopo</summary>${esc(b.esc)}</details>` : ""}${campos}
+      <div class="ft27-acts"><button class="btn btn-sm ${r.feito ? "" : "btn-primary"}" onclick="FT27.feito('${esc(k)}')">${r.feito ? "↺ Desmarcar" : "✅ Concluí"}</button>
+        ${p != null && p < 65 ? `<button class="btn btn-sm" onclick="FT27.revisao(${b.i})">🔁 Agendar revisão</button>` : ""}
+        <input placeholder="anotação" value="${esc(r.obs || "")}" onchange="FT27.campo('${esc(k)}','obs',this.value)" style="flex:1;min-width:110px;padding:6px 8px;border-radius:9px;border:1px solid var(--border,#ddd);background:var(--input-bg,#fff);color:inherit;font-size:.8rem"></div></div>`;
+  }
+  function telaSemana(D) {
+    const linhas = [1, 2, 3, 4, 5, 6].map(d => { const r = resumoDia(D, sel.ciclo, sel.s, d), p = pct(r.a, r.q);
+      return `<tr onclick="FT27.dia(${d})" style="cursor:pointer"><td><b>${NOMES_DIA[d]}</b></td><td>${r.feitos}/${r.n}</td><td>${r.q}${r.meta ? "/" + r.meta : ""}</td><td><span class="ft27-pct ${cls(p)}">${p == null ? "—" : p + "%"}</span></td><td>${blocos(sel.s, d).map(b => { const x = D.reg[chave(sel.ciclo, b)] || {}; return `<span title="${esc(b.frente)}">${x.feito ? "✅" : "⬜"}</span>`; }).join("")}</td></tr>`; }).join("");
+    let q = 0, a = 0, meta = 0; [1, 2, 3, 4, 5, 6].forEach(d => { const r = resumoDia(D, sel.ciclo, sel.s, d); q += r.q; a += r.a; meta += r.meta; });
+    return `<div class="card"><div class="ft27-top"><b>Semana ${sel.s} do ciclo ${sel.ciclo}</b><span class="ft27-pct ${cls(pct(a, q))}">${pct(a, q) ?? "—"}${q ? "%" : ""}</span></div>
+      <div class="muted-sm">${q}/${meta} questões teóricas + simulado</div><div class="ft27-bar"><i style="width:${meta ? Math.min(100, q / meta * 100) : 0}%"></i></div>
+      <table class="ft27-tab"><tr><th>Dia</th><th>Blocos</th><th>Questões</th><th>Acerto</th><th>Status</th></tr>${linhas}</table></div>`;
+  }
+  /* ---------------- estatísticas ---------------- */
+  function agrupa(lista, f) { const m = {}; lista.forEach(x => { const k = f(x); if (!k) return; const g = m[k] || (m[k] = { q: 0, a: 0, min: 0, n: 0, lac: 0, dis: 0, tem: 0 }); g.q += +x.r.q || 0; g.a += +x.r.a || 0; g.min += +x.r.min || 0; g.n++; g.lac += +x.r.lac || 0; g.dis += +x.r.dis || 0; g.tem += +x.r.tem || 0; }); return m; }
+  function barras(m, ordem) {
+    const ks = Object.keys(m).filter(k => m[k].q > 0); if (!ks.length) return `<div class="empty-state">Registre questões e acertos para ver este gráfico.</div>`;
+    ks.sort(ordem || ((x, y) => m[x].a / m[x].q - m[y].a / m[y].q));
+    return ks.map(k => { const p = Math.round(m[k].a / m[k].q * 100), c = p >= 80 ? "#16a34a" : p >= 65 ? "#f59e0b" : "#ef4444";
+      return `<div class="ft27-row"><span class="n" title="${esc(k)}">${esc(k)}</span><span class="t"><i style="width:${p}%;background:${c}"></i><em></em></span><span class="v">${p}% <small style="font-weight:600;opacity:.7">${m[k].q}q</small></span></div>`; }).join("");
+  }
+  function telaStats(D) {
+    const L = todos(D).filter(x => x.b.tipo === "q" || x.b.tipo === "sim"), Lq = L.filter(x => x.b.tipo === "q");
+    const hoje = pos(Date.now(), D), cic = Math.max(1, hoje.ciclo);
+    let q = 0, a = 0, min = 0, qm = 0; Lq.forEach(x => { q += +x.r.q || 0; a += +x.r.a || 0; if (+x.r.min && +x.r.q) { min += +x.r.min; qm += +x.r.q; } });
+    const doCiclo = Lq.filter(x => x.ciclo === cic), qc = doCiclo.reduce((s, x) => s + (+x.r.q || 0), 0);
+    const metaCiclo = TPL.filter(b => b.tipo === "q").reduce((s, b) => s + b.meta, 0);
+    const passados = []; for (let c = 1; c <= cic; c++) for (let s = 1; s <= 2; s++) for (let d = 1; d <= 6; d++) { const t = dataDe(D, c, s, d); if (t <= zero(Date.now())) passados.push([c, s, d]); }
+    const cumpridos = passados.filter(([c, s, d]) => { const r = resumoDia(D, c, s, d); return r.feitos === r.n; }).length;
+    let seq = 0; for (let i = passados.length - 1; i >= 0; i--) { const [c, s, d] = passados[i]; const r = resumoDia(D, c, s, d); if (r.feitos === r.n) seq++; else if (i === passados.length - 1) continue; else break; }
+    const porDisc = agrupa(Lq, x => x.b.disc), porFrente = agrupa(Lq, x => x.b.frente);
+    const fracas = Object.entries(porFrente).filter(([, g]) => g.q >= 10).map(([f, g]) => ({ f, p: Math.round(g.a / g.q * 100), q: g.q })).sort((x, y) => x.p - y.p).slice(0, 8);
+    const errosT = Lq.reduce((o, x) => { o.lac += +x.r.lac || 0; o.dis += +x.r.dis || 0; o.tem += +x.r.tem || 0; return o; }, { lac: 0, dis: 0, tem: 0 }), et = errosT.lac + errosT.dis + errosT.tem;
+    const ciclos = agrupa(Lq, x => "Ciclo " + x.ciclo);
+    const ritmo = agrupa(Lq.filter(x => +x.r.min && +x.r.q), x => x.b.disc);
+    const dsem = agrupa(Lq, x => NOMES_DIA[x.b.d]);
+    const reds = todos(D).filter(x => x.b.tipo === "red" && x.r.nota !== undefined && x.r.nota !== "").sort((x, y) => (x.r.at || 0) - (y.r.at || 0));
+    const sims = L.filter(x => x.b.tipo === "sim" && +x.r.q).sort((x, y) => (x.r.at || 0) - (y.r.at || 0));
+    const dicas = [];
+    if (et >= 5) { const top = Object.entries(errosT).sort((x, y) => y[1] - x[1])[0][0];
+      dicas.push(top === "lac" ? "Seus erros são mais por <b>não saber o conteúdo</b>: antes das questões, faça 15 min de teoria/resumo da frente e use as revisões 1-7-15-30." : top === "dis" ? "Seus erros são mais por <b>distração</b>: sublinhe o comando (CORRETA/INCORRETA, EXCETO), confira unidades e releia a alternativa marcada." : "Seus erros são mais por <b>tempo</b>: treine blocos cronometrados (meta ~3 min/questão) e pule a questão que passar de 5 min."); }
+    if (fracas.length && fracas[0].p < 65) dicas.push(`Prioridade nº 1 agora: <b>${esc(fracas[0].f)}</b> (${fracas[0].p}%). Agende a revisão e peça ao seu agente um bloco extra só dessa frente.`);
+    if (qm && min / qm > 4) dicas.push(`Seu ritmo médio está em <b>${(min / qm).toFixed(1)} min/questão</b>. Nas provas de Medicina o alvo é 2,5–3 min.`);
+    return `<div class="card"><span class="card-title">📊 Visão geral</span><div class="ft27-kpis" style="margin-top:8px">
+        <div><small>Questões no ciclo ${cic}</small><b>${qc}</b><small>meta ${metaCiclo} (+ simulados)</small></div>
+        <div><small>Acerto geral</small><b>${pct(a, q) ?? "—"}${q ? "%" : ""}</b><small>${a}/${q} questões</small></div>
+        <div><small>Dias 100% cumpridos</small><b>${cumpridos}/${passados.length}</b><small>sequência atual: ${seq} dia${seq === 1 ? "" : "s"}</small></div>
+        <div><small>Ritmo médio</small><b>${qm ? (min / qm).toFixed(1) : "—"}</b><small>min por questão</small></div></div>
+        ${dicas.map(t => `<div class="ft27-dica">💡 ${t}</div>`).join("")}</div>
+      <div class="card"><span class="card-title">🎯 Acerto por disciplina</span><p class="muted-sm">A linha marca 70%. Abaixo dela, a disciplina precisa de reforço.</p>${barras(porDisc)}</div>
+      <div class="card"><span class="card-title">🚨 Frentes mais fracas (mín. 10 questões)</span>${fracas.length ? fracas.map(f => `<div class="ft27-row"><span class="n" style="width:auto;flex:1;white-space:normal">${esc(f.f)}</span><span class="ft27-pct ${cls(f.p)}">${f.p}%</span><button class="btn btn-sm" onclick="FT27.revisaoFrente('${esc(f.f)}')">🔁</button></div>`).join("") : `<div class="empty-state">Ainda sem frentes com 10+ questões registradas.</div>`}</div>
+      <div class="card"><span class="card-title">📈 Evolução por ciclo</span>${barras(ciclos, (x, y) => parseInt(x.slice(6)) - parseInt(y.slice(6)))}</div>
+      <div class="card"><span class="card-title">🧠 Por que eu erro</span>${et ? [["Não sabia (lacuna)", errosT.lac, "#ef4444"], ["Distração", errosT.dis, "#f59e0b"], ["Tempo", errosT.tem, "#3b82f6"]].map(([n, v, c]) => `<div class="ft27-row"><span class="n">${n}</span><span class="t"><i style="width:${Math.round(v / et * 100)}%;background:${c}"></i></span><span class="v">${Math.round(v / et * 100)}%</span></div>`).join("") : `<div class="empty-state">Preencha os motivos dos erros nos blocos para ver este gráfico.</div>`}</div>
+      <div class="card"><span class="card-title">⏱ Ritmo por disciplina (min/questão)</span>${Object.keys(ritmo).length ? Object.entries(ritmo).sort((x, y) => y[1].min / y[1].q - x[1].min / x[1].q).map(([k, g]) => { const r = g.min / g.q; return `<div class="ft27-row"><span class="n">${esc(k)}</span><span class="t"><i style="width:${Math.min(100, r / 6 * 100)}%;background:${r > 4 ? "#ef4444" : r > 3 ? "#f59e0b" : "#16a34a"}"></i></span><span class="v">${r.toFixed(1)}</span></div>`; }).join("") : `<div class="empty-state">Preencha o tempo dos blocos para ver seu ritmo.</div>`}</div>
+      <div class="card"><span class="card-title">📅 Acerto por dia da semana</span>${barras(dsem, (x, y) => NOMES_DIA.indexOf(x) - NOMES_DIA.indexOf(y))}</div>
+      <div class="card"><span class="card-title">✍️ Redações</span>${reds.length ? `<table class="ft27-tab"><tr><th>Ciclo</th><th>Tipo</th><th>Nota</th></tr>${reds.map(x => `<tr><td>${x.ciclo}·S${x.b.s}</td><td>${x.b.frente.includes("Oficial") ? "Oficial cronometrada" : "Treino"}</td><td><b>${esc(x.r.nota)}</b></td></tr>`).join("")}</table>` : `<div class="empty-state">Nenhuma nota de redação registrada.</div>`}</div>
+      <div class="card"><span class="card-title">⚔️ Simulados</span>${sims.length ? `<table class="ft27-tab"><tr><th>Ciclo</th><th>Simulado</th><th>Banca</th><th>Acerto</th></tr>${sims.map(x => { const p = pct(+x.r.a || 0, +x.r.q); return `<tr><td>${x.ciclo}·S${x.b.s}</td><td>${esc(x.b.frente.replace("SIMULADO ", ""))}</td><td>${esc(x.r.banca || "—")}</td><td><span class="ft27-pct ${cls(p)}">${p}%</span> <small>${x.r.a}/${x.r.q}</small></td></tr>`; }).join("")}</table>` : `<div class="empty-state">Nenhum simulado registrado.</div>`}</div>`;
+  }
+  function telaAjustes(D) {
+    return `<div class="card"><span class="card-title">⚙️ Ajustes da quinzena</span>
+      <div class="field" style="margin-top:8px"><label>Segunda-feira em que começou a Semana 1 do ciclo 1</label><input type="date" id="ft27Ini" value="${esc(D.inicio)}"></div>
+      <button class="btn btn-primary btn-sm" onclick="FT27.salvarInicio()">Salvar data</button>
+      <p class="muted-sm" style="margin:10px 0">O cronograma se repete a cada 14 dias (ciclo 1, 2, 3…). Domingo é descanso. Os registros ficam na sua conta e sincronizam entre aparelhos.</p>
+      <button class="btn btn-sm" onclick="FT27.exportar()">⬇️ Exportar planilha (CSV)</button></div>`;
+  }
+  /* ---------------- ações ---------------- */
+  function campo(k, f, v) { const num = ["q", "a", "min", "nota", "lac", "dis", "tem"].includes(f); let val = num ? (v === "" ? "" : Math.max(0, Number(v) || 0)) : v;
+    const D = load(), r = D.reg[k] || {};
+    if (f === "a" && val !== "" && r.q !== undefined && r.q !== "" && val > +r.q) { toast("Acertos maiores que questões feitas — conferi?", "danger"); }
+    const patch = { [f]: val }; if ((f === "q" || f === "nota") && val !== "" && !r.feito) patch.feito = true;
+    setReg(k, patch); render(); }
+  function feito(k) { const r = load().reg[k] || {}; setReg(k, { feito: !r.feito }); render(); if (!r.feito) { try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {} } }
+  function criarRevisao(disc, texto) {
+    try { const KR = "ft26_revisoes", R = JSON.parse(localStorage.getItem(KR) || "null") || { itens: [], atualizadoEm: 0 };
+      if (R.itens.some(x => !x.done && x.texto === texto)) return toast("Essa revisão já está agendada.");
+      const subs = (App.db.subjects || []).filter(s => !s.archived), nome = disc.replace("História Geral", "História").replace("História do Brasil", "História").replace("Linguagens", "Português");
+      const sub = subs.find(s => s.name.toLowerCase().startsWith(nome.toLowerCase().slice(0, 5))) || subs[0];
+      const hoje = zero(Date.now());
+      R.itens.push({ id: Utils.uid(), subjectId: sub ? sub.id : "", texto, estudadoEm: ymd(hoje), intervalos: [1, 7, 15, 30], step: 0, hist: [], done: false, criadoEm: Date.now(), due: hoje + DIA });
+      R.atualizadoEm = Date.now(); localStorage.setItem(KR, JSON.stringify(R)); try { VipCloud.schedulePush(); } catch (e) {}
+      toast("🔁 Revisão 1-7-15-30 agendada: " + texto);
+    } catch (e) { toast("Não consegui criar a revisão.", "danger"); }
+  }
+  function revisao(i) { const b = TPL[i]; criarRevisao(b.disc, b.frente.replace(/^\d\d_/, "") + " (reforço)"); }
+  function revisaoFrente(f) { const b = TPL.find(x => x.frente === f); if (b) criarRevisao(b.disc, f.replace(/^\d\d_/, "") + " (reforço)"); }
+  function mover(n) { const D = load(); let t = dataDe(D, sel.ciclo, sel.s, sel.d) + n * DIA; let p = pos(t, D); if (p.d === 7) { t += n * DIA; p = pos(t, D); } if (p.ciclo < 1) return; sel = { ciclo: p.ciclo, s: p.s, d: p.d }; render(); }
+  function exportar() {
+    const D = load(), linhas = [["ciclo", "semana", "dia", "data", "disciplina", "frente", "meta", "feito", "questoes", "acertos", "acerto_%", "tempo_min", "nao_sabia", "distracao", "tempo_erro", "nota_redacao", "banca", "anotacao"]];
+    todos(D).sort((x, y) => dataDe(D, x.ciclo, x.b.s, x.b.d) - dataDe(D, y.ciclo, y.b.s, y.b.d)).forEach(({ ciclo, b, r }) => linhas.push([ciclo, b.s, NOMES_DIA[b.d], ymd(dataDe(D, ciclo, b.s, b.d)), b.disc, b.frente, b.meta, r.feito ? 1 : 0, r.q ?? "", r.a ?? "", pct(+r.a || 0, +r.q || 0) ?? "", r.min ?? "", r.lac ?? "", r.dis ?? "", r.tem ?? "", r.nota ?? "", r.banca || "", r.obs || ""]));
+    const csv = linhas.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "minha_quinzena.csv"; a.click();
+  }
+  /* ---------------- montagem ---------------- */
+  function montar() {
+    if (!souAdmin()) { const b = document.querySelector('.nav-btn[data-tab="quinzena"]'); if (b) b.style.display = "none"; return; }
+    if (!$("tab-quinzena")) {
+      const after = document.querySelector('.nav-btn[data-tab="plano"]') || document.querySelector('.nav-btn[data-tab="inicio"]');
+      if (after) { const b = document.createElement("button"); b.className = "nav-btn"; b.dataset.tab = "quinzena"; b.setAttribute("aria-label", "Minha Quinzena"); b.innerHTML = `📋 <span>Quinzena</span>`; after.after(b); b.addEventListener("click", () => App.switchTab("quinzena")); }
+      const sec = document.createElement("section"); sec.id = "tab-quinzena"; sec.className = "tab-panel"; sec.innerHTML = `<div id="ft27Root"></div>`; ($("tab-inicio"))?.after(sec);
+    } else { const b = document.querySelector('.nav-btn[data-tab="quinzena"]'); if (b) b.style.display = ""; }
+    cardInicio();
+  }
+  function cardInicio() {
+    const home = $("tab-inicio"); if (!home || !souAdmin()) return;
+    const dash = $("ft22Dash"), lugar = () => { if (dash && dash.firstElementChild) { if (dash.firstElementChild.nextElementSibling !== c) dash.firstElementChild.after(c); } else if (c.parentElement !== home) home.append(c); };
+    let c = $("ft27Home"); if (!c) { c = document.createElement("div"); c.id = "ft27Home"; c.className = "card"; c.style.cursor = "pointer"; c.onclick = () => { sel = null; vis = "dia"; App.switchTab("quinzena"); }; }
+    lugar();
+    const D = load(), h = pos(Date.now(), D);
+    if (h.d === 7) { c.innerHTML = `<div class="ft27-top"><b>📋 Hoje é domingo — descanso 😴</b><span class="muted-sm">Amanhã: Semana ${h.s === 1 ? 2 : 1}</span></div>`; return; }
+    const r = resumoDia(D, h.ciclo, h.s, h.d), p = pct(r.a, r.q);
+    c.innerHTML = `<div class="ft27-top"><b>📋 Quinzena · Ciclo ${h.ciclo} · Semana ${h.s} · ${NOMES_DIA[h.d]}</b><span class="ft27-pct ${cls(p)}">${p == null ? "—" : p + "%"}</span></div>
+      <div class="muted-sm">${r.feitos}/${r.n} blocos · ${r.q}/${r.meta} questões hoje</div><div class="ft27-bar"><i style="width:${r.meta ? Math.min(100, r.q / r.meta * 100) : r.feitos / r.n * 100}%"></i></div>
+      <div class="muted-sm">${blocos(h.s, h.d).map(b => { const x = D.reg[chave(h.ciclo, b)] || {}; return (x.feito ? "✅ " : "⬜ ") + esc(b.frente.replace(/^\d\d_/, "")); }).join(" · ")}</div>`;
+  }
+  function init() {
+    if (!window.App || !App.renderTab || !window.UI) return setTimeout(init, 400);
+    const rt = App.renderTab.bind(App);
+    App.renderTab = function (t) { if (t === "quinzena") { if (!souAdmin()) return rt("inicio"); return render(); } const r = rt(t); try { if (t === "inicio") { cardInicio(); setTimeout(cardInicio, 400); setTimeout(cardInicio, 1500); } } catch (e) {} return r; };
+    montar(); setInterval(montar, 5000);
+    if (location.hash === "#quinzena" && souAdmin()) App.switchTab("quinzena");
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 3500)); else setTimeout(init, 3500);
+  return { render, ver: k => { vis = k; render(); }, dia: d => { sel.d = d; vis = "dia"; render(); }, hoje: () => { sel = null; render(); }, mover, campo, feito, revisao, revisaoFrente, exportar,
+    salvarInicio: () => { const v = $("ft27Ini").value; if (!v) return; const D = load(); D.inicio = ymd(segunda(parse(v))); save(D); sel = null; render(); toast("Data de início salva."); } };
+})();
+window.FT27 = FT27;
 </script>
 
 <script id="ft-importador">
