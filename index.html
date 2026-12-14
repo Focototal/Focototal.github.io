@@ -8401,6 +8401,7 @@ const VipCloud = (() => {
       ftVest: readRaw("ft23_vest"),
       ftRevisoes: readRaw("ft26_revisoes"),
       ftCrono: readRaw("ft27_crono"),
+      ftSims: readRaw("ft28_sim_hist"),
       ftExtras: { mgRedacoes: readRaw("mg_v10_redacoes") || [], favs: readRaw("ft18_favs") || [], fonte: readRaw("ft18_font"), relatorios: readRaw("ft20_relatorios") || [], diags: readRaw("ft25_diags") || [], iaLim: readRaw("ft23_ia_lim"), onboard: readRaw("ft25_onboard") }
     };
   }
@@ -8532,6 +8533,7 @@ const VipCloud = (() => {
     const novo = (a, b) => (!a ? b || null : !b ? a : ((Number(b.atualizadoEm) || 0) > (Number(a.atualizadoEm) || 0) ? b : a));
     out.ftPlano = novo(L.ftPlano, R.ftPlano); out.ftDesafios = novo(L.ftDesafios, R.ftDesafios); out.ftVest = novo(L.ftVest, R.ftVest); out.ftRevisoes = novo(L.ftRevisoes, R.ftRevisoes);
     { const a = L.ftCrono, b = R.ftCrono; if (a || b) { const base = novo(a, b) || {}; const reg = Object.assign({}, (a && a.reg) || {}); Object.entries((b && b.reg) || {}).forEach(([k, v]) => { if (!reg[k] || (v.at || 0) > (reg[k].at || 0)) reg[k] = v; }); out.ftCrono = Object.assign({}, base, { reg }); } }
+    { const vis = {}; [...(L.ftSims || []), ...(R.ftSims || [])].forEach(h => { if (h && h.fim) vis[h.fim] = h; }); const arr = Object.values(vis).sort((a, b) => a.fim - b.fim).slice(-100); if (arr.length) out.ftSims = arr; }
     { // v25: junta dados extras sem perder nada (listas por "at", valores simples preferem o aparelho atual)
       const a = L.ftExtras || {}, b = R.ftExtras || {}, ex = {};
       const uniao = (x, y) => { const m = new Map(); [...(Array.isArray(y) ? y : []), ...(Array.isArray(x) ? x : [])].forEach(v => m.set(v && typeof v === "object" ? (v.at || JSON.stringify(v)) : v, v)); return [...m.values()].sort((p, q) => ((q && q.at) || 0) - ((p && p.at) || 0)); };
@@ -8552,7 +8554,7 @@ const VipCloud = (() => {
       const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
       set("mg_v9_error_notebook", m.mgErrors); set("mg_v10_hist", m.mgHist); set("mg_v10_revisar", m.mgRevisar);
       set("mg_v10_bank_seen", m.mgSeen); set("mg_v10_pdf_pending", m.mgPdfPending); set("ft13_bizuario", m.mgBizu || []);
-      if (m.ftPlano) set("ft19_plano", m.ftPlano); if (m.ftDesafios) set("ft20_desafios", m.ftDesafios); if (m.ftVest) set("ft23_vest", m.ftVest); if (m.ftRevisoes) set("ft26_revisoes", m.ftRevisoes); if (m.ftCrono) set("ft27_crono", m.ftCrono);
+      if (m.ftPlano) set("ft19_plano", m.ftPlano); if (m.ftDesafios) set("ft20_desafios", m.ftDesafios); if (m.ftVest) set("ft23_vest", m.ftVest); if (m.ftRevisoes) set("ft26_revisoes", m.ftRevisoes); if (m.ftCrono) set("ft27_crono", m.ftCrono); if (m.ftSims) set("ft28_sim_hist", m.ftSims);
       if (m.ftExtras) { const e = m.ftExtras; set("mg_v10_redacoes", e.mgRedacoes || []); set("ft18_favs", e.favs || []); set("ft20_relatorios", e.relatorios || []); set("ft25_diags", e.diags || []); if (e.fonte != null) set("ft18_font", e.fonte); if (e.iaLim != null) set("ft23_ia_lim", e.iaLim); if (e.onboard != null) set("ft25_onboard", e.onboard); }
       if (window.FT13 && FT13.onBizu) try { FT13.onBizu(); } catch (e) {}
       if (m.mgExam && !local.mgExam) set("mg_v9_exam_state", m.mgExam);
@@ -14652,7 +14654,7 @@ const FT28 = (() => {
     const validas = itens.filter(x => !x.anul && !x.sem), ac = validas.filter(x => x.ok).length, br = validas.filter(x => !x.r).length, er = validas.length - ac - br;
     const ce = S.alt === "ce", nota = ce ? ac - er : null, pct = validas.length ? Math.round((ce ? Math.max(0, nota) : ac) / validas.length * 100) : 0;
     const duvAc = itens.filter(x => x.duv && x.ok).length, duvT = itens.filter(x => x.duv && !x.anul && !x.sem).length;
-    const H = lj(KH, []); H.push({ nome: S.nome, fim: Date.now(), usado: Math.round(S.usado), total: S.total, validas: validas.length, acertos: ac, erros: er, brancos: br, ce, nota, pct }); sj(KH, H.slice(-100));
+    const H = lj(KH, []); H.push({ nome: S.nome, fim: Date.now(), usado: Math.round(S.usado), total: S.total, validas: validas.length, acertos: ac, erros: er, brancos: br, ce, nota, pct, alt: S.alt, gab: S.gab.join(""), resp: itens.map(y => y.r || "-").join(""), duv: itens.filter(y => y.duv).map(y => y.i + 1), marcas: S.marcas }); sj(KH, H.slice(-100)); try { VipCloud.schedulePush(); } catch (e) {}
     localStorage.removeItem(KA);
     const x = $("ft28X") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "ft28X", className: "ft28-x" }));
     // desempenho por blocos de 10 questões (mostra cansaço / queda de rendimento ao longo da prova)
