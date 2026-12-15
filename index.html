@@ -14770,6 +14770,7 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
   .fta:not(.fta-focando) .fta-focox { display: none; }
   .fta-foco .fta-focox { position: absolute; }
   .fta-fsopts { display: grid; gap: 8px; margin: 10px 0; }
+  .fta-choose .fta-sug { box-shadow: 0 0 0 2px #7c3aed; }
   .fta-fsopts .btn { justify-content: flex-start; text-align: left; height: 48px; }
   .fta-boardwrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #1b0b38; border-radius: 14px; }
   .fta-boardwrap canvas { background: #fff; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.35); touch-action: none; }
@@ -15040,7 +15041,7 @@ const FTAula = (() => {
       const c = newCode(); metaSet(c, { aluno: "", dur: 60 }); lsSet("ft18_last", c); setAtiva(c, "");
       UI.openModal(`<h3>🔗 Link avulso</h3><p class="muted-sm">Serve para uma aula única. Para alunos fixos, use "Criar link fixo".</p><input readonly style="width:100%" value="${esc(linkFor(c))}"><div class="modal-actions"><button type="button" class="btn" id="f18AvCp">📋 Copiar</button><button type="button" class="btn btn-primary" id="f18AvGo">▶ Abrir sala</button></div>`);
       $("f18AvCp").onclick = () => copiar(`Oi! Aqui está o link da nossa aula:\n${linkFor(c)}\n\nEntre com sua conta do Foco Total. Eu libero sua entrada.`);
-      $("f18AvGo").onclick = () => { UI.closeModal(); startHost(c); };
+      $("f18AvGo").onclick = () => { UI.closeModal(); opcoesEntrar(c, ""); };
     };
     $("f18NovoGo").onclick = async () => {
       const email = $("f18NovoAluno").value; if (!email) return toast("Escolha o aluno (cadastre em Configurações → Acesso à Aula/mentoria).", "danger");
@@ -15065,9 +15066,9 @@ const FTAula = (() => {
       const r = await rest("aula_links?select=code,email,nome,horario,dur&order=nome");
       if (!$("f18Links")) return;
       el.innerHTML = r.length ? r.map(l => `<div class="fta-item"><div><b>${esc(l.nome)}</b><small>${esc(l.horario || "sem horário fixo")} · ${esc(l.dur)} min · ${esc(l.email)}</small></div>
-        <div class="fta-acts"><button type="button" class="btn btn-sm btn-primary" data-host="${esc(l.code)}" data-nome="${esc(l.nome)}" data-dur="${esc(l.dur)}">▶ Abrir sala</button><button type="button" class="btn btn-sm" data-cp="${esc(l.code)}" data-nome="${esc(l.nome)}" data-hor="${esc(l.horario || "")}">📋 Convite</button><button type="button" class="btn btn-sm" data-del="${esc(l.code)}" aria-label="Excluir link">🗑️</button></div></div>`).join("")
+        <div class="fta-acts"><button type="button" class="btn btn-sm btn-primary" data-host="${esc(l.code)}" data-nome="${esc(l.nome)}" data-dur="${esc(l.dur)}">▶ Entrar</button><button type="button" class="btn btn-sm" data-cp="${esc(l.code)}" data-nome="${esc(l.nome)}" data-hor="${esc(l.horario || "")}">📋 Convite</button><button type="button" class="btn btn-sm" data-del="${esc(l.code)}" aria-label="Excluir link">🗑️</button></div></div>`).join("")
         : `<p class="muted-sm">Nenhum link fixo ainda.</p>`;
-      el.querySelectorAll("[data-host]").forEach(b => { b.onclick = () => { metaSet(b.dataset.host, { aluno: b.dataset.nome, dur: Number(b.dataset.dur) || 60 }); lsSet("ft18_last", b.dataset.host); startHost(b.dataset.host); }; });
+      el.querySelectorAll("[data-host]").forEach(b => { b.onclick = () => { metaSet(b.dataset.host, { aluno: b.dataset.nome, dur: Number(b.dataset.dur) || 60 }); lsSet("ft18_last", b.dataset.host); opcoesEntrar(b.dataset.host, b.dataset.nome); }; });
       el.querySelectorAll("[data-cp]").forEach(b => { b.onclick = () => copiar(convite(b.dataset.cp, b.dataset.nome, b.dataset.hor)); });
       el.querySelectorAll("[data-del]").forEach(b => { b.onclick = async () => { if (!confirm("Excluir este link? O aluno deixa de ver essa aula.")) return; try { await rest(`aula_links?code=eq.${encodeURIComponent(b.dataset.del)}`, { method: "DELETE" }); links(); } catch (e) { toast(e.message, "danger"); } }; });
     } catch (e) { el.textContent = `⚠️ ${e.message}`; }
@@ -15084,10 +15085,11 @@ const FTAula = (() => {
     } catch (e) { el.innerHTML = `<p class="muted-sm">⚠️ Não consegui ver as calls: ${esc(e.message)}</p>`; }
   }
   function opcoesEntrar(code, nome) {
+    const touch = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
     UI.openModal(`<h3>Entrar na call${nome ? ` de ${esc(nome)}` : ""}</h3><div class="fta-choose">
-        <button type="button" data-como="lousa">✍️<b>Lousa</b><small>Escrever no quadro por este aparelho</small></button>
-        <button type="button" data-como="host">👨‍🏫<b>Professor</b><small>Câmera, áudio e controle da sala (se ela já estiver aberta em outro aparelho, passa para este)</small></button>
-        <button type="button" data-como="ouvinte">🎧<b>Ouvinte</b><small>Assistir e ouvir; quem dá a aula libera a entrada</small></button>
+        <button type="button" data-como="lousa" class="${touch ? "fta-sug" : ""}">✍️<b>Só a lousa</b><small>Tela inteira só com o quadro, para escrever (ideal no tablet)</small></button>
+        <button type="button" data-como="host" class="${touch ? "" : "fta-sug"}">👨‍🏫<b>Dar a aula</b><small>Câmera, áudio, quadro e controle da sala (se já estiver aberta em outro aparelho, passa para este)</small></button>
+        <button type="button" data-como="ouvinte">👀<b>Observar</b><small>Só assistir e ouvir; quem dá a aula libera a entrada</small></button>
       </div><div class="modal-actions"><button type="button" class="btn" onclick="UI.closeModal()">Cancelar</button></div>`);
     document.querySelectorAll("[data-como]").forEach(b => { b.onclick = () => {
       UI.closeModal(); const c = b.dataset.como;
@@ -16128,6 +16130,7 @@ const FTAula = (() => {
     $("f18Close").onclick = close; $("f18FullL").onclick = () => focar(root.querySelector(".fta-stage"));
     boardMount(true); bindTools(); openChan(code);
     latestMaterial(); // lousa já abre no PDF anexado; se o PC estiver em outra página, ela acompanha
+    setTimeout(() => focar(root.querySelector(".fta-stage")), 150); // só o quadro na tela
     S.ivs.push(setInterval(tick, 500), setInterval(() => { if (!S.boardOk && S.chan) S.chan.emit("req", { from: S.me }); }, 5000));
   }
 
