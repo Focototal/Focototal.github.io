@@ -15476,7 +15476,7 @@ const FTAula = (() => {
     }
     s.p.push(P[0], P[1]);
     if (s.hl || s.t === "z") softRedraw(); else { setT(B.ctx); drawPts(B.ctx, s, from, true); }
-    if (!B.flushT) B.flushT = setTimeout(flush, 60);
+    if (!B.flushT) B.flushT = setTimeout(flush, 30); // envia o traço em pacotes de 30 ms
   }
   function flush() {
     clearTimeout(B.flushT); B.flushT = null;
@@ -15586,7 +15586,10 @@ const FTAula = (() => {
     if (TWO_PT(s.t)) s.p = x.p.slice(-4); else s.p.push(...x.p);
     if (isNew && s.t === "z") setTimeout(() => removeStroke(s.id), 2000);
     if (!B.ctx || !onPage(s)) return;
-    softRedraw();
+    // desenha só o pedaço novo na hora (rápido); o acabamento completo vem logo depois que a mão para
+    if (!s.hl && !TWO_PT(s.t) && s.t !== "z" && !B.sel && !B.raf) { setT(B.ctx); drawPts(B.ctx, s, from, true); }
+    else softRedraw();
+    clearTimeout(B.finT); B.finT = setTimeout(softRedraw, 250);
   }
   function removeStroke(id) { const i = S.strokes.findIndex(s => s.id === id); if (i < 0) return; S.byId.delete(id); S.strokes.splice(i, 1); if (B.sel) { B.sel.ids = B.sel.ids.filter(x => x !== id); if (!B.sel.ids.length) B.sel = null; } softRedraw(); }
   function undo() {
