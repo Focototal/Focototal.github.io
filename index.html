@@ -1724,7 +1724,7 @@ setInterval(() => { if (window.FT_TRIAL) { window.FT_TRIAL.ativo = Date.now() < 
 </script>
 <style id="ft27-sem-simulados">
 /* v27: aba Simulados removida do menu (o motor continua por dentro para o diagnóstico e o caderno de erros) */
-.nav-btn[data-tab="simulados"], .nav-btn[data-tab="atlas"], .nav-btn[data-tab="assinantes"], .nav-btn[data-tab="plano"], .nav-btn[data-tab="timeline"], .nav-btn[data-tab="tarefas"], .nav-btn[data-tab="metas"] { display: none !important; }
+/* v30: abas reabertas para os mentorandos */
 </style>
 </head>
 <body>
@@ -12769,12 +12769,13 @@ const FT19 = (() => {
   const GRUPOS = [
     { id: "painel", ic: "🏠", nome: "Painel", tabs: ["inicio", "plano", "metas", "vestibulares", "tarefas", "timeline"] },
     { id: "aprender", ic: "📖", nome: "Aprender", tabs: ["estudar", "banco", "assinantes", "revisoes", "flashcards", "bizuario", "atlas"] },
+    { id: "prep", ic: "⚔️", nome: "Preparação", tabs: ["simulados"] },
     { id: "desemp", ic: "📊", nome: "Desempenho", tabs: ["estatisticas"] },
     { id: "comun", ic: "👥", nome: "Comunidade", tabs: ["salas"] },
     { id: "mais", ic: "☰", nome: "Mais", tabs: [] }
   ];
   const grupoDe = tab => (GRUPOS.find(g => g.tabs.includes(tab)) || GRUPOS.find(g => g.id === "mais")).id;
-  function navBtns() { return [...document.querySelectorAll("nav.sidebar .nav-btn[data-tab]")].filter(b => b.style.display !== "none" && !["simulados", "atlas", "assinantes", "plano", "timeline", "tarefas", "metas"].includes(b.dataset.tab)); }
+  function navBtns() { return [...document.querySelectorAll("nav.sidebar .nav-btn[data-tab]")].filter(b => b.style.display !== "none"); }
   function abrirGrupo(gid) {
     const g = GRUPOS.find(x => x.id === gid);
     let bts = navBtns().filter(b => grupoDe(b.dataset.tab) === gid);
@@ -13374,7 +13375,7 @@ const FT22 = (() => {
       <div class="ft22-w c-desaf" id="ft22Desaf"></div>
       <div class="ft22-w c-streak">${sequencia(today)}</div>`;
     // reaproveita os cards existentes (próximo passo, desafios) dentro do painel
-    if (q27) dash.firstElementChild.after(q27); // card da Quinzena volta no mesmo lugar, sem "pular"
+    if (q27) (dash.querySelector(".c-tasks") || dash.firstElementChild).after(q27); // card da Quinzena volta no mesmo lugar, sem "pular"
     if (px) $("ft22Next").appendChild(px); else $("ft22Next").remove();
     if (ds) $("ft22Desaf").appendChild(ds); else $("ft22Desaf").remove();
     const f18 = $("ft18Home"); if (f18 && f18.previousElementSibling !== dash) dash.after(f18);
@@ -14526,7 +14527,7 @@ const FT27 = (() => {
   function cardInicio() {
     const home = $("tab-inicio"); if (!home || !souAdmin()) return;
     const dash = $("ft22Dash"), lugar = () => { // só posiciona uma vez: mover a cada 5 s fazia o painel "pular" no tablet
-      if (dash && dash.firstElementChild) { if (c.parentElement !== dash) dash.firstElementChild.after(c); }
+      if (dash && dash.firstElementChild) { if (c.parentElement !== dash) (dash.querySelector(".c-tasks") || dash.firstElementChild).after(c); } // depois de "Tarefas de hoje": a 1ª linha (topo + tarefas) fica como era
       else if (!c.parentElement || !home.contains(c)) home.append(c);
     };
     const setHtml = h => { if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; } };
@@ -14741,8 +14742,8 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
 .btn-primary { background: linear-gradient(135deg, #7c3aed, #9b5cf6) !important; box-shadow: 0 6px 16px rgba(124,58,237,.25) !important; }
 .ft27-kpis div, .ft28-kpi div { background: linear-gradient(180deg, #fff, #faf8ff) !important; border: 1px solid #ece8f6 !important; }
 #ft28X .ft27-row .n { width: 230px; }
-#ft22Dash .c-tasks, #ft22Dash .c-ring { display: none !important; }
-#ft22Dash #ft27Home { order: 1; } /* no tablet/celular o painel usa "order": mantém a Quinzena logo abaixo do topo */
+/* v30: tarefas e anel de metas de volta no painel */
+@media (max-width: 700px) { #ft22Dash #ft27Home { order: 1; } } /* no tablet/celular o painel usa "order": mantém a Quinzena logo abaixo do topo */
 @media (max-width: 700px) { #ft28X .ft27-row .n { width: 120px; } .card { padding: 14px 15px; } }
 </style>
 <!-- ===================== v18 — AULA/MENTORIA (sala 1:1 estilo Meet) ===================== -->
