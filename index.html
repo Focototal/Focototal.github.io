@@ -14903,6 +14903,7 @@ const FTAula = (() => {
   }
   function openChan(code) {
     S.chan = FT._RealtimeChannel(`ft-aula-${code}`, onEvt);
+    S.ivs.push(setInterval(() => { if (S.docId && !S.docOwner && !S.bg.has(S.page)) fetchBg(S.page); }, 4000)); // página em branco? tenta de novo
   }
 
   /* ================= ESCOLHA APÓS O LOGIN ================= */
@@ -15226,6 +15227,23 @@ const FTAula = (() => {
     } catch (e) { if (S.chan && S.docId === doc) S.chan.emit("needbg", { from: S.me, pg, doc }); }
     finally { bgLoading.delete(key); }
   }
+  async function subirPaginas(m, st) {
+    for (let i = 0; i < m.pages.length; i++) {
+      st && st(`Enviando página ${i + 1} de ${m.pages.length} para o tablet e o aluno…`);
+      await rest("aula_material", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { doc: m.doc, pg: i, n: m.pages.length, nome: m.name, img: m.pages[i] } });
+    }
+    rest(`aula_material?doc=neq.${encodeURIComponent(m.doc)}`, { method: "DELETE" }).catch(() => {});
+  }
+  async function garantirNuvem(m) { // arquivo anexado só neste aparelho (versão antiga): sobe agora para o tablet e o aluno verem
+    try {
+      if (m.doc) { const r = await rest(`aula_material?select=pg&doc=eq.${encodeURIComponent(m.doc)}`); if (r && r.length >= m.pages.length) return; }
+      if (!m.doc) { m.doc = S.docId; await matSet(m); }
+      status("Enviando o arquivo para o tablet e o aluno…");
+      await subirPaginas(m);
+      status("✅ Arquivo disponível no tablet e para o aluno.");
+      if (S.docId === m.doc) emitPage(); // quem estava em branco recarrega a página
+    } catch (e) { toast(`⚠️ Não consegui enviar o arquivo para a nuvem: ${e.message}`, "danger"); }
+  }
   async function latestMaterial() { // último arquivo anexado (em qualquer aparelho)
     try {
       const r = await rest("aula_material?select=doc,n,nome&pg=eq.0&order=created_at.desc&limit=1");
@@ -15323,13 +15341,8 @@ const FTAula = (() => {
       const m = { name: files.map(f => f.name).join(", ").slice(0, 80), pages, at: Date.now(), doc: `d${Date.now().toString(36)}${rnd()}` };
       try { await matSet(m); } catch (e) {}
       const st = t => { const el = $("f18MatSt"); if (el) el.textContent = t; };
-      try { // sobe para a nuvem: assim o tablet e o aluno abrem o mesmo arquivo
-        for (let i = 0; i < pages.length; i++) {
-          st(`Enviando página ${i + 1} de ${pages.length} para o tablet e o aluno…`);
-          await rest("aula_material", { method: "POST", prefer: "return=minimal", body: { doc: m.doc, pg: i, n: pages.length, nome: m.name, img: pages[i] } });
-        }
-        rest(`aula_material?doc=neq.${encodeURIComponent(m.doc)}`, { method: "DELETE" }).catch(() => {});
-      } catch (e) { toast(`⚠️ Arquivo salvo só neste aparelho (falha ao enviar: ${e.message}).`, "danger"); }
+      try { await subirPaginas(m, st); } // sobe para a nuvem: assim o tablet e o aluno abrem o mesmo arquivo
+      catch (e) { toast(`⚠️ Arquivo salvo só neste aparelho (falha ao enviar: ${e.message}).`, "danger"); }
       if (inClass) loadMaterial(m);
       toast(`✅ ${pages.length} página${pages.length > 1 ? "s" : ""} prontas no quadro.`);
       return m;
@@ -15488,7 +15501,7 @@ const FTAula = (() => {
     await media(); renderAula(); openChan(code);
     matGet().then(async m => {
       if (S.role !== "host") return;
-      if (m && Array.isArray(m.pages) && m.pages.length) { loadMaterial(m); toast(`📎 Material carregado: ${m.pages.length} página(s).`); }
+      if (m && Array.isArray(m.pages) && m.pages.length) { loadMaterial(m); toast(`📎 Material carregado: ${m.pages.length} página(s).`); garantirNuvem(m); }
       else if (await latestMaterial()) toast("📎 Material da aula carregado.");
     });
     status("Sala aberta. Quando o aluno pedir para entrar, aparece um aviso aqui ao lado.");
