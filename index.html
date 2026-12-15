@@ -15002,11 +15002,16 @@ const FTAula = (() => {
       if (tr) { try { await tr.sender.replaceTrack(track || null); } catch (e) {} }
     }
   }
-  async function toggleScreen() {
+  async function toggleScreen(modo) {
     if (S.sharing) return stopShare();
-    if (!navigator.mediaDevices.getDisplayMedia) return toast("Este aparelho não compartilha a tela. Use o computador ou o modo Lousa.", "danger");
+    if (!navigator.mediaDevices.getDisplayMedia || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))) return toast("Tablet e celular não compartilham tela pelo navegador. Compartilhe pelo computador ou use o modo Lousa.", "danger");
+    const aba = modo === "aba";
+    const opts = aba
+      ? { video: { frameRate: 30, displaySurface: "browser" }, audio: false, preferCurrentTab: false, selfBrowserSurface: "exclude", surfaceSwitching: "include", monitorTypeSurfaces: "exclude" }
+      : { video: { frameRate: 30 }, audio: false };
     try {
-      const ds = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+      const ds = await navigator.mediaDevices.getDisplayMedia(opts);
+      if (aba) toast("Aba compartilhada. Pode trocar de aba ou de janela: o aluno continua vendo só ela.");
       S.screenTrack = ds.getVideoTracks()[0]; S.screenTrack.contentHint = "detail";
       S.screenTrack.onended = () => { if (S.sharing) stopShare(); };
       S.sharing = true; await replaceVideo(S.screenTrack); setStage("video", true); bar();
@@ -15019,10 +15024,11 @@ const FTAula = (() => {
   function espelharTablet() {
     UI.openModal(`<h3>📱 Espelhar o tablet</h3>
       <p><b>Pela internet (recomendado):</b> no tablet, abra o link desta aula, entre na sua conta e escolha <b>Lousa (tablet)</b>. O que você escrever com a caneta aparece aqui e para o aluno na hora.</p>
+      <p><b>Só uma aba (no computador):</b> abra o PDF, slide ou site numa aba e clique em <b>🗂️ Compartilhar aba</b>. Você pode mudar de aba ou janela que o aluno continua vendo só ela. No tablet isso não existe: navegador de tablet não compartilha tela.</p>
       <p><b>Pelo cabo USB, tablet Android:</b> ative a depuração USB no tablet, conecte no PC e abra o programa gratuito <b>scrcpy</b>. A tela do tablet abre numa janela; depois clique em <b>Compartilhar tela</b> e escolha essa janela.</p>
       <p><b>Pelo cabo, iPad:</b> no Mac, abra o QuickTime → Arquivo → Nova gravação de filme e escolha o iPad na setinha ao lado do botão vermelho. Depois compartilhe essa janela. No Windows, o iPad precisa de um app receptor de AirPlay.</p>
-      <div class="modal-actions"><button type="button" class="btn" onclick="UI.closeModal()">Fechar</button><button type="button" class="btn btn-primary" id="f18ShareNow">🖥️ Compartilhar tela agora</button></div>`);
-    $("f18ShareNow").onclick = () => { UI.closeModal(); if (!S.sharing) toggleScreen(); };
+      <div class="modal-actions"><button type="button" class="btn" onclick="UI.closeModal()">Fechar</button><button type="button" class="btn btn-primary" id="f18ShareNow">🗂️ Compartilhar uma aba</button></div>`);
+    $("f18ShareNow").onclick = () => { UI.closeModal(); if (!S.sharing) toggleScreen("aba"); };
   }
 
   /* ================= QUADRO ================= */
@@ -15224,12 +15230,13 @@ const FTAula = (() => {
     el.innerHTML = `<button type="button" id="f18Mic" class="${S.micOn ? "" : "off"}">${S.micOn ? "🎙️ Mic ligado" : "🔇 Mic desligado"}</button>
       <button type="button" id="f18Cam" class="${S.camOn ? "" : "off"}">${S.camOn ? "📷 Câmera ligada" : "🚫 Câmera desligada"}</button>
       ${host ? `<button type="button" id="f18Share" class="${S.sharing ? "on" : ""}">🖥️ ${S.sharing ? "Parar tela" : "Compartilhar tela"}</button>
+        ${S.sharing ? "" : `<button type="button" id="f18Aba">🗂️ Compartilhar aba</button>`}
         <button type="button" id="f18Tablet">📱 Espelhar tablet</button>
         <button type="button" id="f18Stage">👁️ Aluno vê: ${S.stage === "board" ? "Quadro" : "Tela"}</button>
         <button type="button" id="f18End" class="hang">⏹ Encerrar aula</button>` : `<button type="button" id="f18Leave" class="hang">📴 Sair</button>`}`;
     $("f18Mic").onclick = toggleMic; $("f18Cam").onclick = toggleCam;
     if (host) {
-      $("f18Share").onclick = toggleScreen; $("f18Tablet").onclick = espelharTablet;
+      $("f18Share").onclick = () => toggleScreen(); if ($("f18Aba")) $("f18Aba").onclick = () => toggleScreen("aba"); $("f18Tablet").onclick = espelharTablet;
       $("f18Stage").onclick = () => setStage(S.stage === "board" ? "video" : "board", true);
       $("f18End").onclick = encerrar;
     } else $("f18Leave").onclick = () => { close(); toast("Você saiu da aula."); };
