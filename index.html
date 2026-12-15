@@ -14796,6 +14796,8 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
   .fta-pop .sw { width: 44px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); }
   .fta-pop .wide { grid-column: 1 / -1; font-size: 13px; }
   .fta-pop .wide3 { grid-column: span 5; font-size: 13px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+  .fta-erdot { display: inline-block; border-radius: 50%; border: 2px solid #7c3aed; background: rgba(124,58,237,.1); margin-right: 8px; vertical-align: middle; }
+  .fta-menu button[data-es] { display: flex; align-items: center; min-height: 52px; height: auto; }
   .fta-thk { display: inline-block; width: 36px; background: currentColor; border-radius: 4px; }
   .fta-menu { grid-template-columns: 1fr; min-width: 240px; }
   .fta-menu button { font-size: 14px; text-align: left; padding: 0 12px; }
@@ -14905,7 +14907,7 @@ const FTAula = (() => {
   const fresh = () => ({
     role: null, code: "", chan: null, me: "", local: null, camTrack: null, screenTrack: null, micOn: false, camOn: false, sharing: false,
     peers: new Map(), lobby: new Map(), okIds: new Set(), tickOn: false, knocking: false, admitted: false, boardOk: false, stage: "board",
-    strokes: [], byId: new Map(), tool: { c: COLORS[0], w: 6, er: false, mode: "pen", snap: true, fill: false, penOnly: false },
+    strokes: [], byId: new Map(), tool: { c: COLORS[0], w: 6, er: false, mode: "pen", snap: true, fill: false, penOnly: false, erS: "M", erWhole: false },
     view: { z: 1, x: 0, y: 0 }, grid: false,
     page: 0, npages: 1, docId: "", docName: "", docOwner: false, bg: new Map(), bgImg: new Map(), bgParts: new Map(), bgSent: new Map(),
     timer: { durMin: 60, started: false, paused: false, endAt: 0, pausedLeft: 0, w10: false, w0: false },
@@ -15169,6 +15171,7 @@ const FTAula = (() => {
   }
   const HANDLE = () => 22 / V().z;
   function drawOverlay(c) {
+    if (B.erPos && (B.erasing || B.holdEr || S.tool.er)) { c.save(); c.strokeStyle = "rgba(124,58,237,.8)"; c.fillStyle = "rgba(124,58,237,.08)"; c.lineWidth = 2 / V().z; c.beginPath(); c.arc(B.erPos[0], B.erPos[1], erR(), 0, Math.PI * 2); c.fill(); c.stroke(); c.restore(); }
     if (B.lasso && B.lasso.length > 3) {
       c.save(); c.setLineDash([8 / V().z, 6 / V().z]); c.strokeStyle = "#7c3aed"; c.lineWidth = 2 / V().z; c.beginPath();
       c.moveTo(B.lasso[0], B.lasso[1]); for (let i = 2; i < B.lasso.length; i += 2) c.lineTo(B.lasso[i], B.lasso[i + 1]); c.closePath(); c.stroke(); c.restore();
@@ -15235,7 +15238,8 @@ const FTAula = (() => {
   function bindDraw() {
     const cv = B.cv;
     cv.onwheel = e => { e.preventDefault(); const [u, w] = uOf(e); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, u, w); };
-    cv.oncontextmenu = e => e.preventDefault();
+    cv.oncontextmenu = e => { e.preventDefault(); if (B.lastPen && Date.now() - B.lastPen < 1500) { S.tool.er = !S.tool.er; markTools(); toast(S.tool.er ? "🧽 Borracha" : "✏️ Escrever"); } };
+    cv.addEventListener("pointermove", e => { if (e.pointerType === "pen") B.lastPen = Date.now(); });
     cv.onpointerdown = e => {
       e.preventDefault();
       if (e.pointerType === "pen" && !B.penSeen) { B.penSeen = true; markTools(); }
@@ -15266,6 +15270,7 @@ const FTAula = (() => {
     cv.onpointermove = e => {
       if (B.touches.has(e.pointerId)) { const [u, w] = uOf(e); const o = B.touches.get(e.pointerId); o.u = u; o.w = w; if (B.gest) { moveGesture(); return; } }
       if (B.gest && e.pointerType === "mouse") { const [u, w] = uOf(e); const o = B.touches.get(e.pointerId); if (o) { o.u = u; o.w = w; moveGesture(); } return; }
+      if (!B.erasing && e.pointerType === "pen" && (e.buttons & 32 || e.buttons & 2) && B.cur) { flush(); B.cur = null; B.erasing = true; } // apertou o botão da caneta no meio do traço
       if (B.erasing) { (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(ev => eraseAt(ptOf(ev))); return; }
       if (B.selOp || B.lasso) return selMove(ptOf(e));
       if (!B.cur) return;
@@ -15288,7 +15293,7 @@ const FTAula = (() => {
         if (B.gest || (g && !B.cur)) return;
       }
       if (B.gest && e.pointerType === "mouse") { B.touches.delete(e.pointerId); B.gest = null; return; }
-      if (B.erasing) { B.erasing = false; return; }
+      if (B.erasing) { B.erasing = false; B.erPos = null; softRedraw(); return; }
       if (B.selOp || B.lasso) return selUp();
       if (!B.cur) return;
       const s = B.cur; flush(); B.cur = null;
@@ -15316,10 +15321,32 @@ const FTAula = (() => {
     const r = (s.hl ? Math.max(18, s.w * 4) : s.w) / 2 + extra;
     return polysOf(s).some(p => { if (p.length === 2) return Math.hypot(x - p[0], y - p[1]) < r; for (let j = 0; j + 3 < p.length; j += 2) if (segDist(x, y, p[j], p[j + 1], p[j + 2], p[j + 3]) < r) return true; return false; });
   }
-  function eraseAt([x, y]) { // borracha de traço: apaga o traço tocado, sem pintar de branco por cima do arquivo
+  const ER_SIZES = [["P", 8, "Pequena"], ["M", 22, "Média"], ["G", 50, "Grande"]];
+  const erR = () => (ER_SIZES.find(x => x[0] === S.tool.erS) || ER_SIZES[1])[1] / V().z;
+  function eraseAt([x, y]) { // borracha: apaga só a parte tocada (ou o traço inteiro), nunca o arquivo de fundo
+    B.erPos = [x, y]; softRedraw();
+    const R = erR();
     for (let i = S.strokes.length - 1; i >= 0; i--) {
       const s = S.strokes[i]; if (!onPage(s) || s.t === "z") continue;
-      if (hits(s, x, y, 12 / V().z)) { removeStroke(s.id); if (S.chan) S.chan.emit("undo", { from: S.me, id: s.id }); }
+      if (!hits(s, x, y, R)) continue;
+      const kill = () => { removeStroke(s.id); if (S.chan) S.chan.emit("undo", { from: S.me, id: s.id }); };
+      if (S.tool.erWhole || TWO_PT(s.t) || s.p.length < 4) { kill(); continue; }
+      // apagar parcial: corta o traço onde a borracha passou e mantém os pedaços de fora
+      const p = s.p, rr = R + (s.hl ? Math.max(18, s.w * 4) : s.w) / 2, runs = []; let cur = [];
+      for (let j = 0; j + 1 < p.length; j += 2) {
+        const inside = Math.hypot(p[j] - x, p[j + 1] - y) < rr;
+        if (inside) { if (cur.length) runs.push(cur); cur = []; continue; }
+        if (cur.length >= 2 && segDist(x, y, cur[cur.length - 2], cur[cur.length - 1], p[j], p[j + 1]) < rr) { runs.push(cur); cur = []; }
+        cur.push(p[j], p[j + 1]);
+      }
+      if (cur.length) runs.push(cur);
+      kill();
+      runs.filter(r => r.length >= 4).forEach((r, k) => {
+        const n = { ...s, id: `${S.me}.${Date.now().toString(36)}${k}${rnd()}`, p: r };
+        S.strokes.push(n); S.byId.set(n.id, n);
+        if (S.chan) S.chan.emit("seg", { from: S.me, id: n.id, c: n.c, w: n.w, er: false, t: n.t, hl: n.hl, f: n.f, pg: n.pg, p: n.p });
+      });
+      softRedraw();
     }
   }
 
@@ -15582,7 +15609,7 @@ const FTAula = (() => {
       <div class="fta-g">
         ${modes.map(([m, ic, lb, t]) => tb(`data-m="${m}"`, ic, lb, t)).join("")}
         <span class="fta-popw">${tb('id="f18ShapeBtn"', "🔷", "Formas")}<span class="fta-pop" id="f18ShapePop" hidden>${SHAPES.map(([k, ic, nm]) => `<button type="button" data-m="${k}" title="${nm}" aria-label="${nm}">${ic}</button>`).join("")}<button type="button" class="wide" id="f18Fill">▨ Preencher forma</button></span></span>
-        ${tb('data-m="laser"', "🔴", "Laser")}${tb('data-m="sel"', "⬚", "Selecionar")}${tb('data-er="1"', "🧽", "Borracha")}${tb('data-m="hand"', "✋", "Mover")}
+        ${tb('data-m="laser"', "🔴", "Laser")}${tb('data-m="sel"', "⬚", "Selecionar")}<span class="fta-popw">${tb('data-er="1"', "🧽", "Borracha")}<span class="fta-pop fta-menu" id="f18ErPop" hidden>${ER_SIZES.map(([k, r, l]) => `<button type="button" data-es="${k}"><b class="fta-erdot" style="width:${Math.round(r * 0.9)}px;height:${Math.round(r * 0.9)}px"></b>${l}</button>`).join("")}<button type="button" id="f18ErWhole">✂️ Apagar o traço inteiro</button></span></span>${tb('data-m="hand"', "✋", "Mover")}
       </div>
       <div class="fta-g">
         <span class="fta-popw"><button type="button" id="f18ColorBtn" title="Cor e espessura" aria-label="Cor e espessura"><i><b class="fta-dot" id="f18Dot"></b></i><span>Cor</span></button><span class="fta-pop" id="f18ColorPop" hidden>
@@ -15615,8 +15642,12 @@ const FTAula = (() => {
       wrap.insertAdjacentHTML("beforeend", `<button type="button" class="fta-sideer" id="f18SideEr" aria-label="Segure para apagar">🧽</button>
         <div class="fta-selbar" id="f18SelBar" hidden><button type="button" id="f18SelDup">⧉ Duplicar</button><button type="button" id="f18SelDel">🗑️ Apagar</button><button type="button" id="f18SelOk">✓</button></div>`);
       const se = $("f18SideEr");
-      se.onpointerdown = e => { e.preventDefault(); B.holdEr = true; se.classList.add("on"); };
-      se.onpointerup = se.onpointercancel = se.onpointerleave = () => { if (!B.holdEr) return; B.holdEr = false; se.classList.remove("on"); };
+      se.onpointerdown = e => { e.preventDefault(); B.holdEr = true; B.holdT = Date.now(); se.classList.add("on"); };
+      se.onpointerup = se.onpointercancel = se.onpointerleave = e => {
+        if (!B.holdEr) return; B.holdEr = false;
+        if (e.type === "pointerup" && Date.now() - B.holdT < 300) { S.tool.er = !S.tool.er; markTools(); toast(S.tool.er ? "🧽 Borracha ligada (toque de novo para escrever)" : "✏️ Voltou a escrever"); }
+        se.classList.toggle("on", !!S.tool.er);
+      };
       se.oncontextmenu = e => e.preventDefault();
       $("f18SelDup").onclick = selDup; $("f18SelDel").onclick = selDelete; $("f18SelOk").onclick = () => { B.sel = null; softRedraw(); };
     }
@@ -15627,6 +15658,9 @@ const FTAula = (() => {
       const sb = $("f18ShapeBtn"), sh = SHAPES.find(x => x[0] === S.tool.mode); if (sb) { sb.querySelector("i").textContent = sh ? sh[1] : "🔷"; sb.classList.toggle("on", !!sh && !S.tool.er); }
       const dot = $("f18Dot"); if (dot) { dot.style.background = S.tool.c; dot.style.width = dot.style.height = `${10 + S.tool.w}px`; }
       const fl = $("f18Fill"); if (fl) fl.classList.toggle("on", !!S.tool.fill);
+      box.querySelectorAll("[data-es]").forEach(b => b.classList.toggle("on", b.dataset.es === (S.tool.erS || "M")));
+      const ew = $("f18ErWhole"); if (ew) ew.classList.toggle("on", !!S.tool.erWhole);
+      const se = $("f18SideEr"); if (se && !B.holdEr) se.classList.toggle("on", !!S.tool.er);
       const gr = $("f18Grid"); if (gr) gr.classList.toggle("on", !!S.grid);
       const po = $("f18PenOnly"); if (po) po.textContent = S.tool.penOnly ? "🖊️ Dedo: só navega" : B.penSeen ? "🖊️ Caneta detectada: dedo navega" : "🖊️ Dedo escreve (2 dedos = zoom)";
       zoomLabel();
@@ -15637,10 +15671,10 @@ const FTAula = (() => {
       const hl = m => m === "hl" || m === "hlline";
       if (hl(S.tool.mode) && !hl(was)) { S.tool.penC = S.tool.c; S.tool.c = "#facc15"; }
       else if (!hl(S.tool.mode) && hl(was)) S.tool.c = S.tool.penC || COLORS[0];
-      ["f18ShapePop", "f18ColorPop", "f18MorePop"].forEach(x => { const el = $(x); if (el && (x !== "f18ShapePop" || SHAPE_T.has(S.tool.mode))) el.hidden = true; });
+      ["f18ShapePop", "f18ColorPop", "f18MorePop", "f18ErPop"].forEach(x => { const el = $(x); if (el && (x !== "f18ShapePop" || SHAPE_T.has(S.tool.mode))) el.hidden = true; });
       markTools(); softRedraw();
     }; });
-    const pops = ["f18ShapePop", "f18ColorPop", "f18MorePop"];
+    const pops = ["f18ShapePop", "f18ColorPop", "f18MorePop", "f18ErPop"];
     const toggle = id => pops.forEach(x => {
       const el = $(x); if (!el) return;
       el.hidden = x === id ? !el.hidden : true;
@@ -15653,12 +15687,14 @@ const FTAula = (() => {
     $("f18ShapeBtn").onclick = () => toggle("f18ShapePop");
     $("f18ColorBtn").onclick = () => toggle("f18ColorPop");
     $("f18More").onclick = () => toggle("f18MorePop");
-    box.querySelectorAll("#f18ColorPop button, #f18MorePop button").forEach(b => b.addEventListener("click", () => setTimeout(() => toggle(null), 120)));
+    box.querySelectorAll("#f18ColorPop button, #f18MorePop button, #f18ErPop button").forEach(b => b.addEventListener("click", () => setTimeout(() => toggle(null), 120)));
     if (B.cv) B.cv.addEventListener("pointerdown", () => toggle(null));
     $("f18Fill").onclick = () => { S.tool.fill = !S.tool.fill; markTools(); };
     box.querySelectorAll("[data-c]").forEach(b => { b.onclick = () => { if (selColor(b.dataset.c)) return; S.tool.c = b.dataset.c; S.tool.er = false; markTools(); }; });
     box.querySelectorAll("[data-w]").forEach(b => { b.onclick = () => { S.tool.w = Number(b.dataset.w); markTools(); }; });
-    box.querySelector("[data-er]").onclick = () => { S.tool.er = !S.tool.er; markTools(); };
+    box.querySelector("[data-er]").onclick = () => { if (!S.tool.er) { S.tool.er = true; markTools(); } toggle("f18ErPop"); };
+    box.querySelectorAll("[data-es]").forEach(b => { b.onclick = () => { S.tool.erS = b.dataset.es; S.tool.er = true; markTools(); }; });
+    $("f18ErWhole").onclick = () => { S.tool.erWhole = !S.tool.erWhole; S.tool.er = true; markTools(); };
     $("f18Undo").onclick = undo;
     $("f18Clear").onclick = () => { if (S.strokes.some(onPage) && confirm("Apagar tudo o que foi escrito nesta página?")) clearBoard(true); };
     $("f18Prev").onclick = () => goPage(S.page - 1, true);

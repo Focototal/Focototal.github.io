@@ -4,7 +4,7 @@
    - Banco de Questões (leitura pública): rede primeiro; sem internet, usa a última resposta guardada.
    - Login, sincronização, envios e IA sempre vão direto para a rede (nada disso é guardado aqui).
    - Os dados do aluno ficam no aparelho (localStorage) e NÃO são apagados quando o app atualiza. */
-const VERSION = "foco-total-v28-1";
+const VERSION = "foco-total-v28-2";
 const CORE = "core-" + VERSION, RUNTIME = "runtime-v1", DATA = "data-v1";
 const CORE_FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 const CDN = /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
