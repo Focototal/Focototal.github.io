@@ -14836,7 +14836,17 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
   .fta-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; gap: 10px; }
   .fta-card h3 { margin: 0; font-size: 1.05rem; }
   .fta-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
-  .fta-lousacard .fta-row { grid-template-columns: minmax(0, 1fr) auto; margin-top: 8px; }
+  .fta-lousacard .fta-row, .fta-codrow { grid-template-columns: minmax(0, 1fr) auto !important; margin-top: 10px; }
+  .fta-codrow input, .fta-novo input, .fta-novo select, .fta-acc-form input { width: 100%; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; box-sizing: border-box; }
+  .fta-novo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 110px auto; gap: 10px; align-items: end; }
+  .fta-novo label { display: grid; gap: 4px; font-weight: 600; font-size: .85rem; }
+  .fta-acc-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; margin: 10px 0; }
+  .fta-list { display: grid; gap: 8px; margin: 10px 0; }
+  .fta-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); flex-wrap: wrap; }
+  .fta-item small { display: block; color: var(--text-muted); font-size: .8rem; margin-top: 2px; }
+  .fta-item.fta-live { border-color: #16a34a; background: #f0fdf4; }
+  .fta-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 760px) { .fta-novo, .fta-acc-form { grid-template-columns: 1fr; } }
   .fta-lousacard .fta-row:first-of-type { grid-template-columns: 1fr; }
   .fta-lousacard input { width: 100%; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
   .fta-card label { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; }
@@ -14946,6 +14956,7 @@ const FTAula = (() => {
 
   function cleanup() {
     S.ivs.forEach(clearInterval);
+    if (S.role === "host" && S.code) rest(`aula_ao_vivo?code=eq.${encodeURIComponent(S.code)}`, { method: "DELETE" }).catch(() => {});
     const ch = S.chan;
     if (ch) { try { ch.emit("bye", { from: S.me }); } catch (e) {} setTimeout(() => { try { ch.close(); } catch (e) {} }, 250); }
     S.peers.forEach(p => { try { p.pc.close(); } catch (e) {} });
@@ -14973,7 +14984,7 @@ const FTAula = (() => {
     $("f18GoAula").onclick = () => { UI.closeModal(); open(code ? (adm ? "host" : "student") : "painel", code); };
     if ($("f18GoLousa")) $("f18GoLousa").onclick = () => { UI.closeModal(); open("lousa", code); };
   }
-  function afterLogin() { admin = null; setTimeout(() => { isAdmin(true).then(navBtn); chooser(); }, 700); }
+  function afterLogin() { admin = null; setTimeout(() => { isAdmin(true).then(async adm => navBtn(adm || await souAluno())); chooser(); }, 700); }
 
   function open(view, code) {
     if (!logged()) { toast("Entre na sua conta para acessar a aula.", "danger"); if (window.VipAuth) VipAuth.openGate(); return; }
@@ -14989,43 +15000,149 @@ const FTAula = (() => {
   /* ================= PAINEL DO PROFESSOR ================= */
   function renderPainel() {
     cleanup(); show(); S.role = "painel";
-    const last = lsGet("ft18_last", ""), m = last ? metaGet(last) : null;
-    root.innerHTML = `<div class="fta-top"><h2>🎓 Aula/mentoria</h2><span class="sp"></span><button type="button" class="btn btn-sm" id="f18Close">Voltar à plataforma</button></div>
-      <div class="fta-panel"><div>
-        <section class="fta-card">
-          <h3>Gerar link da aula</h3>
-          <div class="fta-row">
-            <label>Nome do aluno<input id="f18Aluno" maxlength="60" placeholder="Ex.: Ana Souza" value="${esc(m?.aluno || "")}"></label>
-            <label>Duração (min)<input id="f18Dur" type="number" min="5" max="300" step="5" value="${esc(m?.dur || 60)}"></label>
-          </div>
-          <button type="button" class="btn btn-primary" id="f18Gerar">🔗 Gerar novo link</button>
-          ${last ? `<div class="fta-link"><input id="f18Link" readonly value="${esc(linkFor(last))}" aria-label="Link da aula"><button type="button" class="btn" id="f18Copy">📋 Copiar convite</button><button type="button" class="btn btn-primary" id="f18Enter">▶ Entrar na sala</button></div>
-          <p class="muted-sm">Aula de <b>${esc(m?.aluno || "aluno sem nome")}</b> · ${esc(m?.dur || 60)} min. O aluno entra com a conta dele do Foco Total e espera você aceitar.<br>Para escrever pelo tablet, abra esse mesmo link nele (logado na sua conta) e escolha <b>Lousa (tablet)</b>.</p>` : ""}
-        </section>
-        <section class="fta-card fta-lousacard"><h3>✍️ Lousa neste aparelho</h3>
-          <p class="muted-sm" id="f18AtivaSt">Use no tablet: abre a lousa da aula que está aberta no computador.</p>
-          <div class="fta-row"><button type="button" class="btn btn-primary" id="f18AbrirLousa">✍️ Abrir lousa da aula atual</button></div>
-          <div class="fta-row"><input id="f18CodLousa" placeholder="ou cole aqui o link/código da aula" autocomplete="off"><button type="button" class="btn" id="f18CodGo">Abrir</button></div>
-        </section>
-        <section class="fta-card"><h3>📎 Material da aula</h3>
-          <p class="muted-sm" id="f18MatSt">Anexe o PDF (ou imagens) antes da aula. Ele vira o quadro: você passa as páginas, escreve, faz retas e marca-texto por cima, e o aluno acompanha.</p>
-          <div class="fta-row"><button type="button" class="btn btn-primary" id="f18MatAdd">📎 Anexar arquivo</button><button type="button" class="btn" id="f18MatDel" hidden>Remover</button></div>
-        </section>
-        <section class="fta-card"><h3>Histórico de aulas</h3><div id="f18Hist">Carregando…</div></section>
-      </div></div>`;
+    root.innerHTML = `<div class="fta-top"><h2>🎓 Aula/mentoria</h2><span class="sp"></span><button type="button" class="btn btn-sm" id="f18Close">Voltar à plataforma</button></div><div class="fta-panel"><div id="f18PanelBody"><p class="muted-sm">Carregando…</p></div></div>`;
     $("f18Close").onclick = close;
-    $("f18Gerar").onclick = () => {
-      const aluno = txt($("f18Aluno").value.trim(), 60), dur = Math.round(clampN($("f18Dur").value, 5, 300, 60));
-      const c = newCode(); metaSet(c, { aluno, dur }); lsSet("ft18_last", c); setAtiva(c, aluno); renderPainel(); toast("🔗 Link gerado.");
+    isAdmin().then(adm => { if (S.role === "painel") (adm ? painelProf() : painelAluno()); });
+  }
+  const quando = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
+  const convite = (code, nome, horario) => `Oi${nome ? ", " + nome.split(" ")[0] : ""}! Este é o seu link fixo das nossas aulas${horario ? ` (${horario})` : ""}:\n${linkFor(code)}\n\nNo horário, entre com sua conta do Foco Total e vá em "Aula/mentoria" (o link também fica salvo lá). Eu libero sua entrada.`;
+  function copiar(t) { navigator.clipboard.writeText(t).then(() => toast("📋 Convite copiado!")).catch(() => UI.openModal(`<h3>Copie o convite</h3><textarea style="width:100%;min-height:140px">${esc(t)}</textarea><div class="modal-actions"><button type="button" class="btn" onclick="UI.closeModal()">Fechar</button></div>`)); }
+
+  /* ---------- Painel do professor ---------- */
+  function painelProf() {
+    const body = $("f18PanelBody"); if (!body) return;
+    body.innerHTML = `
+      <section class="fta-card"><h3>🟢 Calls em andamento</h3><div id="f18Vivo" class="fta-list"><p class="muted-sm">Procurando…</p></div>
+        <div class="fta-row fta-codrow"><input id="f18CodLousa" placeholder="Entrar por link ou código da aula" autocomplete="off"><button type="button" class="btn" id="f18CodGo">Entrar</button></div></section>
+      <section class="fta-card"><h3>👥 Alunos e links fixos</h3>
+        <div class="fta-novo">
+          <label>Aluno<select id="f18NovoAluno"><option value="">Carregando…</option></select></label>
+          <label>Horário (opcional)<input id="f18NovoHor" maxlength="80" placeholder="Ex.: Ter e Qui, 19h"></label>
+          <label>Duração (min)<input id="f18NovoDur" type="number" min="5" max="300" step="5" value="60"></label>
+          <button type="button" class="btn btn-primary" id="f18NovoGo">🔗 Criar link fixo</button>
+        </div>
+        <p class="muted-sm" id="f18NovoDica">O link fica salvo para o aluno: aparece aqui e na aba Aula/mentoria dele. Quem pode ver a aba você escolhe em <a href="#" id="f18IrConfig">Configurações → Acesso à Aula/mentoria</a>.</p>
+        <div id="f18Links" class="fta-list"></div>
+        <button type="button" class="btn btn-sm" id="f18Avulso">🔗 Link avulso (sem aluno fixo)</button>
+      </section>
+      <section class="fta-card"><h3>📎 Material da aula</h3>
+        <p class="muted-sm" id="f18MatSt">Anexe o PDF (ou imagens) antes da aula. Ele vira o quadro: você passa as páginas, escreve, faz retas e marca-texto por cima, e o aluno acompanha.</p>
+        <div class="fta-row"><button type="button" class="btn btn-primary" id="f18MatAdd">📎 Anexar arquivo</button><button type="button" class="btn" id="f18MatDel" hidden>Remover</button></div>
+      </section>
+      <section class="fta-card"><h3>Histórico de aulas</h3><div id="f18Hist">Carregando…</div></section>`;
+    $("f18CodGo").onclick = () => {
+      const v = ($("f18CodLousa").value || "").trim(), m = v.match(/aula=([a-z0-9]{6,24})/i) || v.match(/^([a-z0-9]{6,24})$/i);
+      if (!m) return toast("Cole o link da aula (ou só o código).", "danger");
+      opcoesEntrar(m[1].toLowerCase(), "");
     };
-    if (last) {
-      $("f18Copy").onclick = () => {
-        const msg = `Oi! Aqui está o link da nossa aula:\n${linkFor(last)}\n\nEntre com sua conta do Foco Total e escolha "Aula/mentoria". Eu libero sua entrada.`;
-        navigator.clipboard.writeText(msg).then(() => toast("📋 Convite copiado!")).catch(() => { $("f18Link").select(); toast("Copie o link selecionado."); });
-      };
-      $("f18Enter").onclick = () => startHost(last);
-    }
-    historico(); matPanel(); lousaPanel();
+    $("f18IrConfig").onclick = e => { e.preventDefault(); close(); App.switchTab("config"); setTimeout(() => $("ftaAcesso")?.scrollIntoView({ behavior: "smooth" }), 300); };
+    $("f18Avulso").onclick = () => {
+      const c = newCode(); metaSet(c, { aluno: "", dur: 60 }); lsSet("ft18_last", c); setAtiva(c, "");
+      UI.openModal(`<h3>🔗 Link avulso</h3><p class="muted-sm">Serve para uma aula única. Para alunos fixos, use "Criar link fixo".</p><input readonly style="width:100%" value="${esc(linkFor(c))}"><div class="modal-actions"><button type="button" class="btn" id="f18AvCp">📋 Copiar</button><button type="button" class="btn btn-primary" id="f18AvGo">▶ Abrir sala</button></div>`);
+      $("f18AvCp").onclick = () => copiar(`Oi! Aqui está o link da nossa aula:\n${linkFor(c)}\n\nEntre com sua conta do Foco Total. Eu libero sua entrada.`);
+      $("f18AvGo").onclick = () => { UI.closeModal(); startHost(c); };
+    };
+    $("f18NovoGo").onclick = async () => {
+      const email = $("f18NovoAluno").value; if (!email) return toast("Escolha o aluno (cadastre em Configurações → Acesso à Aula/mentoria).", "danger");
+      const nome = $("f18NovoAluno").selectedOptions[0].dataset.nome || email, horario = txt($("f18NovoHor").value.trim(), 80) || null, dur = Math.round(clampN($("f18NovoDur").value, 5, 300, 60));
+      const code = newCode();
+      try { await rest("aula_links", { method: "POST", prefer: "return=minimal", body: { code, email, nome, horario, dur } }); metaSet(code, { aluno: nome, dur }); toast(`🔗 Link fixo criado para ${nome}.`); $("f18NovoHor").value = ""; links(); }
+      catch (e) { toast(`Não consegui criar: ${e.message}`, "danger"); }
+    };
+    alunosSelect(); links(); aoVivo(); historico(); matPanel();
+    S.ivs.push(setInterval(() => { if ($("f18Vivo")) aoVivo(); }, 15000));
+  }
+  async function alunosSelect() {
+    const sel = $("f18NovoAluno"); if (!sel) return;
+    try {
+      const r = await rest("aula_alunos?select=email,nome&order=nome");
+      sel.innerHTML = r.length ? `<option value="">Escolha…</option>` + r.map(a => `<option value="${esc(a.email)}" data-nome="${esc(a.nome)}">${esc(a.nome)} · ${esc(a.email)}</option>`).join("") : `<option value="">Nenhum aluno com acesso ainda</option>`;
+    } catch (e) { sel.innerHTML = `<option value="">Erro ao carregar</option>`; }
+  }
+  async function links() {
+    const el = $("f18Links"); if (!el) return;
+    try {
+      const r = await rest("aula_links?select=code,email,nome,horario,dur&order=nome");
+      if (!$("f18Links")) return;
+      el.innerHTML = r.length ? r.map(l => `<div class="fta-item"><div><b>${esc(l.nome)}</b><small>${esc(l.horario || "sem horário fixo")} · ${esc(l.dur)} min · ${esc(l.email)}</small></div>
+        <div class="fta-acts"><button type="button" class="btn btn-sm btn-primary" data-host="${esc(l.code)}" data-nome="${esc(l.nome)}" data-dur="${esc(l.dur)}">▶ Abrir sala</button><button type="button" class="btn btn-sm" data-cp="${esc(l.code)}" data-nome="${esc(l.nome)}" data-hor="${esc(l.horario || "")}">📋 Convite</button><button type="button" class="btn btn-sm" data-del="${esc(l.code)}" aria-label="Excluir link">🗑️</button></div></div>`).join("")
+        : `<p class="muted-sm">Nenhum link fixo ainda.</p>`;
+      el.querySelectorAll("[data-host]").forEach(b => { b.onclick = () => { metaSet(b.dataset.host, { aluno: b.dataset.nome, dur: Number(b.dataset.dur) || 60 }); lsSet("ft18_last", b.dataset.host); startHost(b.dataset.host); }; });
+      el.querySelectorAll("[data-cp]").forEach(b => { b.onclick = () => copiar(convite(b.dataset.cp, b.dataset.nome, b.dataset.hor)); });
+      el.querySelectorAll("[data-del]").forEach(b => { b.onclick = async () => { if (!confirm("Excluir este link? O aluno deixa de ver essa aula.")) return; try { await rest(`aula_links?code=eq.${encodeURIComponent(b.dataset.del)}`, { method: "DELETE" }); links(); } catch (e) { toast(e.message, "danger"); } }; });
+    } catch (e) { el.textContent = `⚠️ ${e.message}`; }
+  }
+  async function aoVivo() {
+    const el = $("f18Vivo"); if (!el) return;
+    try {
+      const r = await rest(`aula_ao_vivo?select=code,aluno,host_nome,inicio&ate=gt.${encodeURIComponent(new Date().toISOString())}&order=inicio.desc`);
+      if (!$("f18Vivo")) return;
+      el.innerHTML = r.length ? r.map(v => `<div class="fta-item fta-live"><div><b>🟢 ${esc(v.aluno || "Aula avulsa")}</b><small>Professor: ${esc(v.host_nome || "—")} · desde ${esc(quando(v.inicio))}</small></div>
+        <div class="fta-acts"><button type="button" class="btn btn-sm btn-primary" data-in="${esc(v.code)}" data-nome="${esc(v.aluno || "")}">Entrar ▸</button></div></div>`).join("")
+        : `<p class="muted-sm">Nenhuma call em andamento agora.</p>`;
+      el.querySelectorAll("[data-in]").forEach(b => { b.onclick = () => opcoesEntrar(b.dataset.in, b.dataset.nome); });
+    } catch (e) { el.innerHTML = `<p class="muted-sm">⚠️ Não consegui ver as calls: ${esc(e.message)}</p>`; }
+  }
+  function opcoesEntrar(code, nome) {
+    UI.openModal(`<h3>Entrar na call${nome ? ` de ${esc(nome)}` : ""}</h3><div class="fta-choose">
+        <button type="button" data-como="lousa">✍️<b>Lousa</b><small>Escrever no quadro por este aparelho</small></button>
+        <button type="button" data-como="host">👨‍🏫<b>Professor</b><small>Câmera, áudio e controle da sala (se ela já estiver aberta em outro aparelho, passa para este)</small></button>
+        <button type="button" data-como="ouvinte">🎧<b>Ouvinte</b><small>Assistir e ouvir; quem dá a aula libera a entrada</small></button>
+      </div><div class="modal-actions"><button type="button" class="btn" onclick="UI.closeModal()">Cancelar</button></div>`);
+    document.querySelectorAll("[data-como]").forEach(b => { b.onclick = () => {
+      UI.closeModal(); const c = b.dataset.como;
+      if (c === "lousa") startLousa(code); else if (c === "host") { if (nome) metaSet(code, { ...metaGet(code), aluno: nome }); startHost(code); } else renderEspera(code);
+    }; });
+  }
+
+  /* ---------- Painel do aluno ---------- */
+  async function painelAluno() {
+    const body = $("f18PanelBody"); if (!body) return;
+    body.innerHTML = `<section class="fta-card"><h3>📅 Suas aulas</h3><div id="f18MinhasAulas" class="fta-list"><p class="muted-sm">Carregando…</p></div>
+      <p class="muted-sm">No horário da aula, toque em <b>Entrar</b>. O professor libera a sua entrada.</p></section>`;
+    const draw = async () => {
+      const el = $("f18MinhasAulas"); if (!el) return;
+      try {
+        const [ls, vivo] = await Promise.all([rest("aula_links?select=code,nome,horario,dur&order=created_at"), rest(`aula_ao_vivo?select=code&ate=gt.${encodeURIComponent(new Date().toISOString())}`).catch(() => [])]);
+        if (!$("f18MinhasAulas")) return;
+        const on = new Set((vivo || []).map(v => v.code));
+        el.innerHTML = ls.length ? ls.map(l => `<div class="fta-item ${on.has(l.code) ? "fta-live" : ""}"><div><b>${on.has(l.code) ? "🟢 Aula ao vivo agora" : "🎓 Aula/mentoria"}</b><small>${esc(l.horario || "horário combinado com o professor")} · ${esc(l.dur)} min</small></div>
+          <div class="fta-acts"><button type="button" class="btn btn-sm ${on.has(l.code) ? "btn-primary" : ""}" data-ent="${esc(l.code)}">${on.has(l.code) ? "Entrar agora" : "Entrar"}</button></div></div>`).join("")
+          : `<p class="muted-sm">Você ainda não tem aulas marcadas.</p>`;
+        el.querySelectorAll("[data-ent]").forEach(b => { b.onclick = () => renderEspera(b.dataset.ent); });
+      } catch (e) { el.innerHTML = `<p class="muted-sm">⚠️ ${esc(e.message)}</p>`; }
+    };
+    draw(); S.ivs.push(setInterval(draw, 15000));
+  }
+
+  /* ---------- Configurações: quem vê a aba Aula/mentoria ---------- */
+  async function cardAcesso() {
+    const tab = $("tab-config"); if (!tab || !(await isAdmin())) return;
+    let c = $("ftaAcesso");
+    if (!c) { c = document.createElement("div"); c.id = "ftaAcesso"; c.className = "card"; tab.prepend(c); }
+    c.innerHTML = `<h3>🎓 Acesso à Aula/mentoria</h3><p class="muted-sm">Só quem estiver nesta lista vê a aba Aula/mentoria (e os links fixos que você criar para ela). Use o e-mail da conta do Foco Total da pessoa.</p>
+      <div class="fta-acc-form"><input id="ftaAccNome" maxlength="60" placeholder="Nome"><input id="ftaAccEmail" type="email" maxlength="120" placeholder="e-mail da conta"><button type="button" class="btn btn-primary" id="ftaAccAdd">Adicionar</button></div>
+      <div id="ftaAccList" class="fta-list"><p class="muted-sm">Carregando…</p></div>`;
+    const lista = async () => {
+      const el = $("ftaAccList"); if (!el) return;
+      try {
+        const r = await rest("aula_alunos?select=email,nome&order=nome");
+        el.innerHTML = r.length ? r.map(a => `<div class="fta-item"><div><b>${esc(a.nome)}</b><small>${esc(a.email)}</small></div><div class="fta-acts"><button type="button" class="btn btn-sm" data-rm="${esc(a.email)}">Remover</button></div></div>`).join("") : `<p class="muted-sm">Ninguém além de você.</p>`;
+        el.querySelectorAll("[data-rm]").forEach(b => { b.onclick = async () => { if (!confirm(`Remover o acesso de ${b.dataset.rm}? Os links fixos dele também são apagados.`)) return; try { await rest(`aula_alunos?email=eq.${encodeURIComponent(b.dataset.rm)}`, { method: "DELETE" }); lista(); } catch (e) { toast(e.message, "danger"); } }; });
+      } catch (e) { el.textContent = `⚠️ ${e.message}`; }
+    };
+    $("ftaAccAdd").onclick = async () => {
+      const nome = txt($("ftaAccNome").value.trim(), 60), email = $("ftaAccEmail").value.trim().toLowerCase();
+      if (!nome || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Preencha o nome e um e-mail válido.", "danger");
+      try { await rest("aula_alunos", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { email, nome } }); $("ftaAccNome").value = $("ftaAccEmail").value = ""; toast(`✅ ${nome} agora vê a aba Aula/mentoria.`); lista(); }
+      catch (e) { toast(`Não consegui adicionar: ${e.message}`, "danger"); }
+    };
+    lista();
+  }
+  async function souAluno() { try { const r = await rest("aula_alunos?select=email&limit=1"); return !!(r && r.length); } catch (e) { return false; } }
+  function hbVivo() { // avisa que a call está no ar (some sozinha 90 s depois que a sala fecha)
+    if (S.role !== "host") return;
+    rest("aula_ao_vivo", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { code: S.code, aluno: S.aluno || null, host_nome: myName(), ate: new Date(Date.now() + 90000).toISOString(), inicio: new Date(S.t0).toISOString() } }).catch(() => {});
   }
   function setAtiva(code, aluno) { // guarda qual é a aula atual, para o tablet abrir a lousa sem precisar do link
     return rest("aula_ativa", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { id: 1, code, aluno: aluno || null, at: new Date().toISOString() } }).catch(() => {});
@@ -15916,7 +16033,7 @@ const FTAula = (() => {
       else if (await latestMaterial()) toast("📎 Material da aula carregado.");
     });
     status("Sala aberta. Quando o aluno pedir para entrar, aparece um aviso aqui ao lado.");
-    S.ivs.push(setInterval(tick, 500), setInterval(sendTimer, 20000));
+    S.ivs.push(setInterval(tick, 500), setInterval(sendTimer, 20000), setInterval(hbVivo, 30000)); hbVivo();
   }
   function lobbyAdd(d) {
     const isNew = !S.lobby.has(d.from);
@@ -16117,7 +16234,8 @@ const FTAula = (() => {
   }
   function init() {
     if (!window.App || !window.UI || !window.FT) return setTimeout(init, 400);
-    isAdmin().then(navBtn);
+    isAdmin().then(async adm => { navBtn(adm || await souAluno()); });
+    const rtA = App.renderTab.bind(App); App.renderTab = function (t) { const r = rtA(t); if (t === "config") cardAcesso(); return r; };
     const code = codeFromUrl();
     if (!code) return;
     const sess = window.VipAuth ? VipAuth.loadSession() : null;
