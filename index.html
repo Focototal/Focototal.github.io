@@ -15112,7 +15112,7 @@ const FTAula = (() => {
     }
   }
   function polysOf(s) { return SHAPE_T.has(s.t) && s.p.length >= 4 ? shapePolys(s) : [s.p]; }
-  function drawPts(c, s, from) {
+  function drawPts(c, s, from, live) {
     const p = s.p; if (p.length < 2) return;
     c.save();
     c.lineCap = "round"; c.lineJoin = "round";
@@ -15131,7 +15131,7 @@ const FTAula = (() => {
     const N = p.length / 2, a = s.hl || lz ? 1 : Math.max(1, Math.floor(from / 2) - 2);
     if (a === 1) c.moveTo(p[0], p[1]); else c.moveTo((p[2 * a - 2] + p[2 * a]) / 2, (p[2 * a - 1] + p[2 * a + 1]) / 2);
     for (let k = a; k < N - 1; k++) c.quadraticCurveTo(p[2 * k], p[2 * k + 1], (p[2 * k] + p[2 * k + 2]) / 2, (p[2 * k + 1] + p[2 * k + 3]) / 2);
-    c.lineTo(p[2 * N - 2], p[2 * N - 1]);
+    if (!live) c.lineTo(p[2 * N - 2], p[2 * N - 1]); // ao vivo termina no ponto médio: senão sobram "farpas" na borda do traço
     c.stroke(); c.restore();
   }
   const onPage = s => (s.pg || 0) === S.page;
@@ -15313,7 +15313,7 @@ const FTAula = (() => {
       P = [r10(lx + (P[0] - lx) * k), r10(ly + (P[1] - ly) * k)];
     }
     s.p.push(P[0], P[1]);
-    if (s.hl || s.t === "z") softRedraw(); else { setT(B.ctx); drawPts(B.ctx, s, from); }
+    if (s.hl || s.t === "z") softRedraw(); else { setT(B.ctx); drawPts(B.ctx, s, from, true); }
     if (!B.flushT) B.flushT = setTimeout(flush, 60);
   }
   function flush() {
