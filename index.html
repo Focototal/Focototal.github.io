@@ -13356,7 +13356,7 @@ const FT22 = (() => {
     const pend = db.tasks.filter(x => App.taskApplies(x, today) && !App.taskDone(x, today)).length;
     const next = db.ddays.filter(d => d.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
     const pct = Math.min(100, Math.round(ms / 60000 / goal * 100));
-    const px = $("ft19Prox"), ds = $("ft20Desaf"); [px, ds].forEach(e => e && e.remove()); // guarda antes de redesenhar
+    const px = $("ft19Prox"), ds = $("ft20Desaf"), q27 = $("ft27Home"); [px, ds].forEach(e => e && e.remove()); // guarda antes de redesenhar
     let dash = $("ft22Dash");
     if (!dash) { dash = document.createElement("div"); dash.id = "ft22Dash"; home.prepend(dash); document.body.classList.add("ft22-on"); }
     dash.innerHTML = `
@@ -13374,6 +13374,7 @@ const FT22 = (() => {
       <div class="ft22-w c-desaf" id="ft22Desaf"></div>
       <div class="ft22-w c-streak">${sequencia(today)}</div>`;
     // reaproveita os cards existentes (próximo passo, desafios) dentro do painel
+    if (q27) dash.firstElementChild.after(q27); // card da Quinzena volta no mesmo lugar, sem "pular"
     if (px) $("ft22Next").appendChild(px); else $("ft22Next").remove();
     if (ds) $("ft22Desaf").appendChild(ds); else $("ft22Desaf").remove();
     const f18 = $("ft18Home"); if (f18 && f18.previousElementSibling !== dash) dash.after(f18);
@@ -14524,15 +14525,19 @@ const FT27 = (() => {
   }
   function cardInicio() {
     const home = $("tab-inicio"); if (!home || !souAdmin()) return;
-    const dash = $("ft22Dash"), lugar = () => { if (dash && dash.firstElementChild) { if (dash.firstElementChild.nextElementSibling !== c) dash.firstElementChild.after(c); } else if (c.parentElement !== home) home.append(c); };
+    const dash = $("ft22Dash"), lugar = () => { // só posiciona uma vez: mover a cada 5 s fazia o painel "pular" no tablet
+      if (dash && dash.firstElementChild) { if (c.parentElement !== dash) dash.firstElementChild.after(c); }
+      else if (!c.parentElement || !home.contains(c)) home.append(c);
+    };
+    const setHtml = h => { if (c.dataset.h !== h) { c.dataset.h = h; c.innerHTML = h; } };
     let c = $("ft27Home"); if (!c) { c = document.createElement("div"); c.id = "ft27Home"; c.className = "card"; c.style.cursor = "pointer"; c.style.gridColumn = "1 / -1"; c.onclick = () => { sel = null; vis = "dia"; App.switchTab("quinzena"); }; }
     lugar();
     const D = load(), h = pos(Date.now(), D);
-    if (h.d === 7) { c.innerHTML = `<div class="ft27-top"><b>📋 Hoje é domingo — descanso 😴</b><span class="muted-sm">Amanhã: Semana ${h.s === 1 ? 2 : 1}</span></div>`; return; }
+    if (h.d === 7) { setHtml(`<div class="ft27-top"><b>📋 Hoje é domingo — descanso 😴</b><span class="muted-sm">Amanhã: Semana ${h.s === 1 ? 2 : 1}</span></div>`); return; }
     const r = resumoDia(D, h.ciclo, h.s, h.d), p = pct(r.a, r.q);
-    c.innerHTML = `<div class="ft27-top"><b>📋 Quinzena · Ciclo ${h.ciclo} · Semana ${h.s} · ${NOMES_DIA[h.d]}</b><span class="ft27-pct ${cls(p)}">${p == null ? "—" : p + "%"}</span></div>
+    setHtml(`<div class="ft27-top"><b>📋 Quinzena · Ciclo ${h.ciclo} · Semana ${h.s} · ${NOMES_DIA[h.d]}</b><span class="ft27-pct ${cls(p)}">${p == null ? "—" : p + "%"}</span></div>
       <div class="muted-sm">${r.feitos}/${r.n} blocos · ${r.q}/${r.meta} questões hoje</div><div class="ft27-bar"><i style="width:${r.meta ? Math.min(100, r.q / r.meta * 100) : r.feitos / r.n * 100}%"></i></div>
-      <div class="muted-sm">${blocos(h.s, h.d).map(b => { const x = D.reg[chave(h.ciclo, b)] || {}; return (x.feito ? "✅ " : "⬜ ") + esc(b.frente.replace(/^\d\d_/, "")); }).join(" · ")}</div>`;
+      <div class="muted-sm">${blocos(h.s, h.d).map(b => { const x = D.reg[chave(h.ciclo, b)] || {}; return (x.feito ? "✅ " : "⬜ ") + esc(b.frente.replace(/^\d\d_/, "")); }).join(" · ")}</div>`);
   }
   function init() {
     if (!window.App || !App.renderTab || !window.UI) return setTimeout(init, 400);
@@ -14737,6 +14742,7 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
 .ft27-kpis div, .ft28-kpi div { background: linear-gradient(180deg, #fff, #faf8ff) !important; border: 1px solid #ece8f6 !important; }
 #ft28X .ft27-row .n { width: 230px; }
 #ft22Dash .c-tasks, #ft22Dash .c-ring { display: none !important; }
+#ft22Dash #ft27Home { order: 1; } /* no tablet/celular o painel usa "order": mantém a Quinzena logo abaixo do topo */
 @media (max-width: 700px) { #ft28X .ft27-row .n { width: 120px; } .card { padding: 14px 15px; } }
 </style>
 <!-- ===================== v18 — AULA/MENTORIA (sala 1:1 estilo Meet) ===================== -->
