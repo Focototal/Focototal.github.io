@@ -14778,6 +14778,28 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
   .fta-tools button { min-width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; padding: 0 10px; }
   .fta-tools button.on { outline: 3px solid #7c3aed; outline-offset: 1px; }
   .fta-tools .sw { width: 40px; padding: 0; }
+  #f18Tools.fta-tools { flex-wrap: wrap; justify-content: center; gap: 6px 8px; padding: 6px 2px 2px; scrollbar-width: thin; }
+  #f18Tools .fta-g { display: flex; align-items: center; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; flex: none; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+  #f18Tools .fta-g > button, #f18Tools .fta-popw > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 52px; height: 50px; padding: 2px 4px; border: 0; background: transparent; border-radius: 10px; font-weight: 600; }
+  #f18Tools .fta-g > button i, #f18Tools .fta-popw > button i { font-style: normal; font-size: 19px; line-height: 1; height: 22px; display: flex; align-items: center; }
+  #f18Tools .fta-g > button span, #f18Tools .fta-popw > button span { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
+  #f18Tools .fta-g > button:hover, #f18Tools .fta-popw > button:hover { background: var(--surface-2, #f3f0ff); }
+  #f18Tools button.on:not(.sw) { outline: 0; background: #ede9fe !important; box-shadow: inset 0 0 0 2px #7c3aed; }
+  #f18Tools .sw.on { outline: 0; box-shadow: 0 0 0 3px #7c3aed; }
+  #f18Tools button.on span { color: #6d28d9; }
+  #f18Tools .fta-pg { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; }
+  #f18Tools .fta-dot { display: block; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); max-width: 22px; max-height: 22px; }
+  .fta-popw { position: relative; display: inline-flex; }
+  .fta-pop { position: fixed; z-index: 20; display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; padding: 10px; background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 14px 36px rgba(0,0,0,.22); }
+  .fta-pop[hidden] { display: none; }
+  .fta-pop button { height: 44px; font-size: 20px; padding: 0; border-radius: 10px; }
+  .fta-pop .sw { width: 44px; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); }
+  .fta-pop .wide { grid-column: 1 / -1; font-size: 13px; }
+  .fta-pop .wide3 { grid-column: span 5; font-size: 13px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+  .fta-thk { display: inline-block; width: 36px; background: currentColor; border-radius: 4px; }
+  .fta-menu { grid-template-columns: 1fr; min-width: 240px; }
+  .fta-menu button { font-size: 14px; text-align: left; padding: 0 12px; }
+  .fta-menu .fta-docname { padding: 2px 4px; max-width: 230px; }
   .fta-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
   .fta-vid { position: relative; aspect-ratio: 16 / 10; background: #0b0814; border-radius: 12px; overflow: hidden; flex: none; }
   .fta-vid video { width: 100%; height: 100%; object-fit: cover; }
@@ -15551,20 +15573,37 @@ const FTAula = (() => {
   }
 
   function toolsHtml() {
-    const modes = [["pen", "✏️ Caneta"], ["line", "📏 Reta"], ["hl", "🖍️ Marca-texto"], ["hlline", "🖍️ Marca-texto reto"], ["sel", "⬚ Selecionar"], ["laser", "🔴 Laser"], ["hand", "✋ Mover"]];
+    const tb = (attr, ic, lb, title) => `<button type="button" ${attr} title="${title || lb}" aria-label="${title || lb}"><i>${ic}</i><span>${lb}</span></button>`;
+    const modes = [["pen", "✏️", "Caneta"], ["line", "📏", "Reta"], ["hl", "🖍️", "Marca-texto"], ["hlline", "🖍️", "Grifo reto", "Marca-texto reto"]];
     return `<div class="fta-tools" id="f18Tools">
-      <span class="fta-pgnav"><button type="button" id="f18Prev" aria-label="Página anterior">◀</button><b id="f18Pg">1/1</b><button type="button" id="f18Next" aria-label="Próxima página">▶</button><button type="button" id="f18AddPg" title="Página em branco no fim">＋ Página</button><button type="button" id="f18Anexar">📎 Arquivo</button></span>
-      <span class="fta-pgnav"><button type="button" id="f18ZOut" aria-label="Diminuir zoom">−</button><b id="f18Zoom">100%</b><button type="button" id="f18ZIn" aria-label="Aumentar zoom">＋</button><button type="button" id="f18ZFit" title="Ver a página inteira">⤢</button></span>
-      ${modes.map(([m, l]) => `<button type="button" data-m="${m}">${l}</button>`).join("")}
-      <span class="fta-shapes"><button type="button" id="f18ShapeBtn">🔷 Formas ▾</button><span class="fta-shapepop" id="f18ShapePop" hidden>${SHAPES.map(([k, ic, nm]) => `<button type="button" data-m="${k}" title="${nm}" aria-label="${nm}">${ic}</button>`).join("")}<button type="button" id="f18Fill" title="Preencher a forma">▨ Preencher</button></span></span>
-      ${COLORS.map(c => `<button type="button" class="sw" data-c="${c}" aria-label="Cor ${c}" style="background:${c}"></button>`).join("")}
-      ${SIZES.map(([w, l]) => `<button type="button" data-w="${w}">${l}</button>`).join("")}
-      <button type="button" data-er="1">🧽 Borracha</button>
-      <button type="button" id="f18Undo">↶ Desfazer</button>
-      <button type="button" id="f18Clear">🗑️ Limpar página</button>
-      <button type="button" id="f18Grid" title="Quadriculado nas páginas em branco">▦ Quadriculado</button>
-      <button type="button" id="f18PenOnly" title="Com caneta, o dedo só navega">🖊️ Dedo: auto</button>
-      <small id="f18DocName" class="fta-docname"></small>
+      <div class="fta-g">
+        ${tb('id="f18Prev"', "◀", "Voltar", "Página anterior")}<b class="fta-pg" id="f18Pg">1/1</b>${tb('id="f18Next"', "▶", "Avançar", "Próxima página")}
+      </div>
+      <div class="fta-g">
+        ${modes.map(([m, ic, lb, t]) => tb(`data-m="${m}"`, ic, lb, t)).join("")}
+        <span class="fta-popw">${tb('id="f18ShapeBtn"', "🔷", "Formas")}<span class="fta-pop" id="f18ShapePop" hidden>${SHAPES.map(([k, ic, nm]) => `<button type="button" data-m="${k}" title="${nm}" aria-label="${nm}">${ic}</button>`).join("")}<button type="button" class="wide" id="f18Fill">▨ Preencher forma</button></span></span>
+        ${tb('data-m="laser"', "🔴", "Laser")}${tb('data-m="sel"', "⬚", "Selecionar")}${tb('data-er="1"', "🧽", "Borracha")}${tb('data-m="hand"', "✋", "Mover")}
+      </div>
+      <div class="fta-g">
+        <span class="fta-popw"><button type="button" id="f18ColorBtn" title="Cor e espessura" aria-label="Cor e espessura"><i><b class="fta-dot" id="f18Dot"></b></i><span>Cor</span></button><span class="fta-pop" id="f18ColorPop" hidden>
+          ${COLORS.map(c => `<button type="button" class="sw" data-c="${c}" aria-label="Cor ${c}" style="background:${c}"></button>`).join("")}
+          ${SIZES.map(([w, l]) => `<button type="button" class="wide3" data-w="${w}"><b class="fta-thk" style="height:${Math.max(2, w / 2)}px"></b>${l}</button>`).join("")}
+        </span></span>
+        ${tb('id="f18Undo"', "↶", "Desfazer")}
+      </div>
+      <div class="fta-g">
+        ${tb('id="f18ZOut"', "−", "Afastar", "Diminuir zoom")}<b class="fta-pg" id="f18Zoom">100%</b>${tb('id="f18ZIn"', "＋", "Aproximar", "Aumentar zoom")}${tb('id="f18ZFit"', "⤢", "Página toda", "Ver a página inteira")}
+      </div>
+      <div class="fta-g">
+        <span class="fta-popw">${tb('id="f18More"', "⋯", "Mais")}<span class="fta-pop fta-pop-r fta-menu" id="f18MorePop" hidden>
+          <button type="button" id="f18Anexar">📎 Trocar arquivo</button>
+          <button type="button" id="f18AddPg">＋ Página em branco</button>
+          <button type="button" id="f18Grid">▦ Quadriculado</button>
+          <button type="button" id="f18PenOnly">🖊️ Dedo</button>
+          <button type="button" id="f18Clear">🗑️ Limpar página</button>
+          <small id="f18DocName" class="fta-docname"></small>
+        </span></span>
+      </div>
     </div>`;
   }
   let markTools = () => {};
@@ -15585,10 +15624,11 @@ const FTAula = (() => {
       box.querySelectorAll("button").forEach(b => {
         b.classList.toggle("on", !!((b.dataset.c && !S.tool.er && b.dataset.c === S.tool.c) || (b.dataset.w && Number(b.dataset.w) === S.tool.w) || (b.dataset.er && S.tool.er) || (b.dataset.m && !S.tool.er && b.dataset.m === S.tool.mode)));
       });
-      const sb = $("f18ShapeBtn"), sh = SHAPES.find(x => x[0] === S.tool.mode); if (sb) { sb.textContent = sh ? `${sh[1]} Formas ▾` : "🔷 Formas ▾"; sb.classList.toggle("on", !!sh && !S.tool.er); }
+      const sb = $("f18ShapeBtn"), sh = SHAPES.find(x => x[0] === S.tool.mode); if (sb) { sb.querySelector("i").textContent = sh ? sh[1] : "🔷"; sb.classList.toggle("on", !!sh && !S.tool.er); }
+      const dot = $("f18Dot"); if (dot) { dot.style.background = S.tool.c; dot.style.width = dot.style.height = `${10 + S.tool.w}px`; }
       const fl = $("f18Fill"); if (fl) fl.classList.toggle("on", !!S.tool.fill);
       const gr = $("f18Grid"); if (gr) gr.classList.toggle("on", !!S.grid);
-      const po = $("f18PenOnly"); if (po) po.textContent = S.tool.penOnly ? "🖊️ Dedo: só navega" : B.penSeen ? "🖊️ Caneta detectada: dedo navega" : "🖊️ Dedo: escreve (2 dedos = zoom)";
+      const po = $("f18PenOnly"); if (po) po.textContent = S.tool.penOnly ? "🖊️ Dedo: só navega" : B.penSeen ? "🖊️ Caneta detectada: dedo navega" : "🖊️ Dedo escreve (2 dedos = zoom)";
       zoomLabel();
     };
     box.querySelectorAll("[data-m]").forEach(b => { b.onclick = () => {
@@ -15597,10 +15637,24 @@ const FTAula = (() => {
       const hl = m => m === "hl" || m === "hlline";
       if (hl(S.tool.mode) && !hl(was)) { S.tool.penC = S.tool.c; S.tool.c = "#facc15"; }
       else if (!hl(S.tool.mode) && hl(was)) S.tool.c = S.tool.penC || COLORS[0];
-      const pop = $("f18ShapePop"); if (pop && SHAPE_T.has(S.tool.mode)) pop.hidden = true;
+      ["f18ShapePop", "f18ColorPop", "f18MorePop"].forEach(x => { const el = $(x); if (el && (x !== "f18ShapePop" || SHAPE_T.has(S.tool.mode))) el.hidden = true; });
       markTools(); softRedraw();
     }; });
-    $("f18ShapeBtn").onclick = () => { const pop = $("f18ShapePop"); pop.hidden = !pop.hidden; };
+    const pops = ["f18ShapePop", "f18ColorPop", "f18MorePop"];
+    const toggle = id => pops.forEach(x => {
+      const el = $(x); if (!el) return;
+      el.hidden = x === id ? !el.hidden : true;
+      if (!el.hidden) { // abre logo acima do botão, sem sair da tela
+        const btn = el.previousElementSibling, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+        el.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+        el.style.top = `${Math.max(8, r.top - h - 8)}px`;
+      }
+    });
+    $("f18ShapeBtn").onclick = () => toggle("f18ShapePop");
+    $("f18ColorBtn").onclick = () => toggle("f18ColorPop");
+    $("f18More").onclick = () => toggle("f18MorePop");
+    box.querySelectorAll("#f18ColorPop button, #f18MorePop button").forEach(b => b.addEventListener("click", () => setTimeout(() => toggle(null), 120)));
+    if (B.cv) B.cv.addEventListener("pointerdown", () => toggle(null));
     $("f18Fill").onclick = () => { S.tool.fill = !S.tool.fill; markTools(); };
     box.querySelectorAll("[data-c]").forEach(b => { b.onclick = () => { if (selColor(b.dataset.c)) return; S.tool.c = b.dataset.c; S.tool.er = false; markTools(); }; });
     box.querySelectorAll("[data-w]").forEach(b => { b.onclick = () => { S.tool.w = Number(b.dataset.w); markTools(); }; });
