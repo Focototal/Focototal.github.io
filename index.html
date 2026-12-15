@@ -14779,7 +14779,7 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
   .fta-choose .fta-sug { box-shadow: 0 0 0 2px #7c3aed; }
   .fta-fsopts .btn { justify-content: flex-start; text-align: left; height: 48px; }
   .fta-boardwrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #1b0b38; border-radius: 14px; }
-  .fta-boardwrap canvas { background: #fff; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.35); touch-action: none; }
+  .fta-boardwrap canvas { background: #fff; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.35); touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   .fta-screen { flex: 1; min-height: 0; width: 100%; background: #000; border-radius: 14px; object-fit: contain; }
   .fta-screen[hidden], .fta-boardwrap[hidden] { display: none; }
   .fta-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -15405,7 +15405,7 @@ const FTAula = (() => {
   function bindDraw() {
     const cv = B.cv;
     cv.onwheel = e => { e.preventDefault(); const [u, w] = uOf(e); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, u, w); };
-    cv.oncontextmenu = e => { e.preventDefault(); if (B.lastPen && Date.now() - B.lastPen < 1500) { S.tool.er = !S.tool.er; markTools(); toast(S.tool.er ? "🧽 Borracha" : "✏️ Escrever"); } };
+    cv.oncontextmenu = e => e.preventDefault(); // caneta parada no mesmo ponto (pintar bolinha) gera "toque longo": não pode virar borracha
     cv.addEventListener("pointermove", e => { if (e.pointerType === "pen") B.lastPen = Date.now(); });
     cv.onpointerdown = e => {
       e.preventDefault();
@@ -15437,7 +15437,7 @@ const FTAula = (() => {
     cv.onpointermove = e => {
       if (B.touches.has(e.pointerId)) { const [u, w] = uOf(e); const o = B.touches.get(e.pointerId); o.u = u; o.w = w; if (B.gest) { moveGesture(); return; } }
       if (B.gest && e.pointerType === "mouse") { const [u, w] = uOf(e); const o = B.touches.get(e.pointerId); if (o) { o.u = u; o.w = w; moveGesture(); } return; }
-      if (!B.erasing && e.pointerType === "pen" && (e.buttons & 32 || e.buttons & 2) && B.cur) { flush(); B.cur = null; B.erasing = true; } // apertou o botão da caneta no meio do traço
+      if (!B.erasing && e.pointerType === "pen" && (e.buttons & 32) && B.cur) { flush(); B.cur = null; B.erasing = true; } // virou a caneta para a ponta-borracha no meio do traço
       if (B.erasing) { (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(ev => eraseAt(ptOf(ev))); return; }
       if (B.selOp || B.lasso) return selMove(ptOf(e));
       if (!B.cur) return;
