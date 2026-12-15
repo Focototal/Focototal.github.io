@@ -14974,7 +14974,7 @@ const FTAula = (() => {
     const m = await matGet();
     if (m && m.pages && m.pages.length) { st.innerHTML = `✅ <b>${esc(m.name || "Arquivo")}</b> · ${m.pages.length} página(s). Abre sozinho quando você entrar na sala.`; del.hidden = false; }
     add.onclick = async () => { add.disabled = true; await anexar(false); add.disabled = false; matPanel(); };
-    del.onclick = async () => { try { await matSet(null); } catch (e) {} toast("Material removido."); renderPainel(); };
+    del.onclick = async () => { try { await matSet(null); } catch (e) {} rest("aula_material?pg=gte.0", { method: "DELETE" }).catch(() => {}); toast("Material removido."); renderPainel(); };
   }
   async function historico() {
     const el = $("f18Hist"); if (!el) return;
@@ -15212,7 +15212,27 @@ const FTAula = (() => {
   function goPage(pg, broadcast) {
     S.page = Math.max(0, Math.min(S.npages - 1, pg | 0)); softRedraw();
     if (broadcast) emitPage();
-    if (S.docOwner) sendBg(S.page); else if (S.docId && !S.bg.has(S.page) && S.chan) S.chan.emit("needbg", { from: S.me, pg: S.page, doc: S.docId });
+    if (!S.docOwner && S.docId) { fetchBg(S.page); if (S.page + 1 < S.npages) setTimeout(() => fetchBg(S.page + 1), 400); }
+  }
+  const bgLoading = new Set();
+  async function fetchBg(pg) { // baixa a página do arquivo salvo na nuvem; se falhar, pede pelo canal da aula
+    const doc = S.docId, key = `${doc}|${pg}`;
+    if (!doc || S.bg.has(pg) || bgLoading.has(key)) return;
+    bgLoading.add(key);
+    try {
+      const r = await rest(`aula_material?select=img&doc=eq.${encodeURIComponent(doc)}&pg=eq.${pg}`);
+      if (r && r[0] && r[0].img && S.docId === doc) { setBg(pg, r[0].img); return; }
+      throw new Error("sem página");
+    } catch (e) { if (S.chan && S.docId === doc) S.chan.emit("needbg", { from: S.me, pg, doc }); }
+    finally { bgLoading.delete(key); }
+  }
+  async function latestMaterial() { // último arquivo anexado (em qualquer aparelho)
+    try {
+      const r = await rest("aula_material?select=doc,n,nome&pg=eq.0&order=created_at.desc&limit=1");
+      if (!r || !r[0] || S.docId) return false;
+      resetDoc(r[0].doc, r[0].n); S.docName = r[0].nome || ""; S.page = 0; goPage(0, S.role === "host");
+      return true;
+    } catch (e) { return false; }
   }
   function applyPage(d) {
     const doc = typeof d.doc === "string" ? d.doc.slice(0, 40) : "";
@@ -15237,8 +15257,8 @@ const FTAula = (() => {
     const el = $("f18Pg"); if (el) el.textContent = `${S.page + 1}/${S.npages}`;
     const nm = $("f18DocName"); if (nm) nm.textContent = S.docName || "";
   }
-  function loadMaterial(m) { // m = { name, pages: [dataURL] }
-    resetDoc(`d${Date.now().toString(36)}${rnd()}`, m.pages.length); S.docOwner = true; S.docName = m.name || "";
+  function loadMaterial(m) { // m = { name, pages: [dataURL], doc }
+    resetDoc(m.doc || `d${Date.now().toString(36)}${rnd()}`, m.pages.length); S.docOwner = true; S.docName = m.name || "";
     m.pages.forEach((u, i) => setBg(i, u)); S.page = 0;
     goPage(0, true);
   }
@@ -15300,8 +15320,16 @@ const FTAula = (() => {
     try {
       const pages = await readMaterial(files, split, t => { const el = $("f18MatSt"); if (el) el.textContent = t; });
       if (!pages.length) { toast("Não achei páginas nesse arquivo. Use PDF ou imagem.", "danger"); return null; }
-      const m = { name: files.map(f => f.name).join(", ").slice(0, 80), pages, at: Date.now() };
+      const m = { name: files.map(f => f.name).join(", ").slice(0, 80), pages, at: Date.now(), doc: `d${Date.now().toString(36)}${rnd()}` };
       try { await matSet(m); } catch (e) {}
+      const st = t => { const el = $("f18MatSt"); if (el) el.textContent = t; };
+      try { // sobe para a nuvem: assim o tablet e o aluno abrem o mesmo arquivo
+        for (let i = 0; i < pages.length; i++) {
+          st(`Enviando página ${i + 1} de ${pages.length} para o tablet e o aluno…`);
+          await rest("aula_material", { method: "POST", prefer: "return=minimal", body: { doc: m.doc, pg: i, n: pages.length, nome: m.name, img: pages[i] } });
+        }
+        rest(`aula_material?doc=neq.${encodeURIComponent(m.doc)}`, { method: "DELETE" }).catch(() => {});
+      } catch (e) { toast(`⚠️ Arquivo salvo só neste aparelho (falha ao enviar: ${e.message}).`, "danger"); }
       if (inClass) loadMaterial(m);
       toast(`✅ ${pages.length} página${pages.length > 1 ? "s" : ""} prontas no quadro.`);
       return m;
@@ -15458,7 +15486,11 @@ const FTAula = (() => {
     S.timer.durMin = m.dur || 60;
     root.innerHTML = `<div class="fta-wait"><div><p>Abrindo câmera e microfone…</p></div></div>`;
     await media(); renderAula(); openChan(code);
-    matGet().then(m => { if (m && Array.isArray(m.pages) && m.pages.length && S.role === "host") { loadMaterial(m); toast(`📎 Material carregado: ${m.pages.length} página(s).`); } });
+    matGet().then(async m => {
+      if (S.role !== "host") return;
+      if (m && Array.isArray(m.pages) && m.pages.length) { loadMaterial(m); toast(`📎 Material carregado: ${m.pages.length} página(s).`); }
+      else if (await latestMaterial()) toast("📎 Material da aula carregado.");
+    });
     status("Sala aberta. Quando o aluno pedir para entrar, aparece um aviso aqui ao lado.");
     S.ivs.push(setInterval(tick, 500), setInterval(sendTimer, 20000));
   }
@@ -15554,6 +15586,7 @@ const FTAula = (() => {
       <div class="fta-main"><div class="fta-stage"><div class="fta-boardwrap"><canvas id="f18Board" aria-label="Quadro branco"></canvas></div>${toolsHtml()}</div></div>`;
     $("f18Close").onclick = close;
     boardMount(true); bindTools(); openChan(code);
+    latestMaterial(); // lousa já abre no PDF anexado; se o PC estiver em outra página, ela acompanha
     S.ivs.push(setInterval(tick, 500), setInterval(() => { if (!S.boardOk && S.chan) S.chan.emit("req", { from: S.me }); }, 5000));
   }
 
