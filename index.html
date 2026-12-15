@@ -14822,6 +14822,9 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
   .fta-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; gap: 10px; }
   .fta-card h3 { margin: 0; font-size: 1.05rem; }
   .fta-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+  .fta-lousacard .fta-row { grid-template-columns: minmax(0, 1fr) auto; margin-top: 8px; }
+  .fta-lousacard .fta-row:first-of-type { grid-template-columns: 1fr; }
+  .fta-lousacard input { width: 100%; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
   .fta-card label { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; }
   .fta-card input { font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
   .fta-link { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -14985,6 +14988,11 @@ const FTAula = (() => {
           ${last ? `<div class="fta-link"><input id="f18Link" readonly value="${esc(linkFor(last))}" aria-label="Link da aula"><button type="button" class="btn" id="f18Copy">📋 Copiar convite</button><button type="button" class="btn btn-primary" id="f18Enter">▶ Entrar na sala</button></div>
           <p class="muted-sm">Aula de <b>${esc(m?.aluno || "aluno sem nome")}</b> · ${esc(m?.dur || 60)} min. O aluno entra com a conta dele do Foco Total e espera você aceitar.<br>Para escrever pelo tablet, abra esse mesmo link nele (logado na sua conta) e escolha <b>Lousa (tablet)</b>.</p>` : ""}
         </section>
+        <section class="fta-card fta-lousacard"><h3>✍️ Lousa neste aparelho</h3>
+          <p class="muted-sm" id="f18AtivaSt">Use no tablet: abre a lousa da aula que está aberta no computador.</p>
+          <div class="fta-row"><button type="button" class="btn btn-primary" id="f18AbrirLousa">✍️ Abrir lousa da aula atual</button></div>
+          <div class="fta-row"><input id="f18CodLousa" placeholder="ou cole aqui o link/código da aula" autocomplete="off"><button type="button" class="btn" id="f18CodGo">Abrir</button></div>
+        </section>
         <section class="fta-card"><h3>📎 Material da aula</h3>
           <p class="muted-sm" id="f18MatSt">Anexe o PDF (ou imagens) antes da aula. Ele vira o quadro: você passa as páginas, escreve, faz retas e marca-texto por cima, e o aluno acompanha.</p>
           <div class="fta-row"><button type="button" class="btn btn-primary" id="f18MatAdd">📎 Anexar arquivo</button><button type="button" class="btn" id="f18MatDel" hidden>Remover</button></div>
@@ -14994,7 +15002,7 @@ const FTAula = (() => {
     $("f18Close").onclick = close;
     $("f18Gerar").onclick = () => {
       const aluno = txt($("f18Aluno").value.trim(), 60), dur = Math.round(clampN($("f18Dur").value, 5, 300, 60));
-      const c = newCode(); metaSet(c, { aluno, dur }); lsSet("ft18_last", c); renderPainel(); toast("🔗 Link gerado.");
+      const c = newCode(); metaSet(c, { aluno, dur }); lsSet("ft18_last", c); setAtiva(c, aluno); renderPainel(); toast("🔗 Link gerado.");
     };
     if (last) {
       $("f18Copy").onclick = () => {
@@ -15003,7 +15011,22 @@ const FTAula = (() => {
       };
       $("f18Enter").onclick = () => startHost(last);
     }
-    historico(); matPanel();
+    historico(); matPanel(); lousaPanel();
+  }
+  function setAtiva(code, aluno) { // guarda qual é a aula atual, para o tablet abrir a lousa sem precisar do link
+    return rest("aula_ativa", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: { id: 1, code, aluno: aluno || null, at: new Date().toISOString() } }).catch(() => {});
+  }
+  async function lousaPanel() {
+    const st = $("f18AtivaSt"); if (!st) return;
+    let atual = null;
+    try { const r = await rest("aula_ativa?select=code,aluno,at&id=eq.1"); atual = r && r[0]; } catch (e) {}
+    if (atual) st.innerHTML = `Aula atual: <b>${esc(atual.aluno || "sem nome")}</b> · ${esc(new Date(atual.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}`;
+    $("f18AbrirLousa").onclick = () => { if (!atual) return toast("Nenhuma aula aberta ainda. Gere o link ou entre na sala pelo computador.", "danger"); startLousa(atual.code); };
+    $("f18CodGo").onclick = () => {
+      const v = ($("f18CodLousa").value || "").trim(), m = v.match(/aula=([a-z0-9]{6,24})/i) || v.match(/^([a-z0-9]{6,24})$/i);
+      if (!m) return toast("Cole o link da aula (ou só o código).", "danger");
+      startLousa(m[1].toLowerCase());
+    };
   }
   async function matPanel() {
     const st = $("f18MatSt"), del = $("f18MatDel"), add = $("f18MatAdd"); if (!st) return;
@@ -15837,7 +15860,7 @@ const FTAula = (() => {
     cleanup(); show();
     if (!(await isAdmin())) { hide(); return toast("Só o professor pode abrir a sala.", "danger"); }
     const m = metaGet(code);
-    S.role = "host"; S.code = code; S.me = `h-${rnd()}`; S.t0 = Date.now(); S.aluno = m.aluno || "";
+    S.role = "host"; S.code = code; S.me = `h-${rnd()}`; S.t0 = Date.now(); S.aluno = m.aluno || ""; setAtiva(code, S.aluno);
     S.timer.durMin = m.dur || 60;
     root.innerHTML = `<div class="fta-wait"><div><p>Abrindo câmera e microfone…</p></div></div>`;
     await media(); renderAula(); openChan(code);
