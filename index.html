@@ -14763,6 +14763,14 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
   .fta-status:empty { display: none; }
   .fta-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; padding: 12px; min-height: 0; }
   .fta-stage { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .fta .fta-foco { position: fixed !important; inset: 0 !important; z-index: 9990 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-width: none !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; background: #12072a; padding: 8px; box-sizing: border-box; display: flex; flex-direction: column; aspect-ratio: auto !important; }
+  .fta .fta-foco video { width: 100%; height: 100%; object-fit: contain; }
+  .fta .fta-foco .fta-boardwrap, .fta .fta-foco .fta-screen { flex: 1 !important; min-height: 0; aspect-ratio: auto !important; }
+  .fta-focox { position: fixed; top: 10px; right: 10px; z-index: 9999; border: 0; border-radius: 999px; padding: 10px 16px; font-weight: 700; background: rgba(0,0,0,.65); color: #fff; cursor: pointer; }
+  .fta:not(.fta-focando) .fta-focox { display: none; }
+  .fta-foco .fta-focox { position: absolute; }
+  .fta-fsopts { display: grid; gap: 8px; margin: 10px 0; }
+  .fta-fsopts .btn { justify-content: flex-start; text-align: left; height: 48px; }
   .fta-boardwrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #1b0b38; border-radius: 14px; }
   .fta-boardwrap canvas { background: #fff; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.35); touch-action: none; }
   .fta-screen { flex: 1; min-height: 0; width: 100%; background: #000; border-radius: 14px; object-fit: contain; }
@@ -15675,8 +15683,8 @@ const FTAula = (() => {
   let markTools = () => {};
   function bindTools() {
     const box = $("f18Tools"); if (!box) return;
-    const wrap = B.cv ? B.cv.parentElement : $("f18BoardWrap") || document.querySelector(".fta-boardwrap");
-    if (wrap && !$("f18SideEr")) { // botão de borracha na lateral: segure com a outra mão e passe a caneta
+    const cvNow = $("f18Board"), wrap = cvNow ? cvNow.parentElement : null; // sempre o quadro que está na tela agora
+    if (wrap && !wrap.querySelector(".fta-sideer")) { // botão de borracha na lateral: segure com a outra mão e passe a caneta
       wrap.style.position = "relative";
       wrap.insertAdjacentHTML("beforeend", `<button type="button" class="fta-sideer" id="f18SideEr" aria-label="Segure para apagar">🧽</button>
         <div class="fta-selbar" id="f18SelBar" hidden><button type="button" id="f18SelDup">⧉ Duplicar</button><button type="button" id="f18SelDel">🗑️ Apagar</button><button type="button" id="f18SelOk">✓</button></div>`);
@@ -15838,13 +15846,45 @@ const FTAula = (() => {
         ${S.sharing ? "" : `<button type="button" id="f18Aba">🗂️ Compartilhar aba</button>`}
         <button type="button" id="f18Tablet">📱 Espelhar tablet</button>
         <button type="button" id="f18Stage">👁️ Aluno vê: ${S.stage === "board" ? "Quadro" : "Tela"}</button>
-        <button type="button" id="f18End" class="hang">⏹ Encerrar aula</button>` : `<button type="button" id="f18Leave" class="hang">📴 Sair</button>`}`;
-    $("f18Mic").onclick = toggleMic; $("f18Cam").onclick = toggleCam;
+        <button type="button" id="f18End" class="hang">⏹ Encerrar aula</button>` : `<button type="button" id="f18Leave" class="hang">📴 Sair</button>`}
+      <button type="button" id="f18Full" title="Escolha o que ver em tela cheia">⛶ Tela cheia</button>`;
+    $("f18Mic").onclick = toggleMic; $("f18Cam").onclick = toggleCam; $("f18Full").onclick = escolherTela;
     if (host) {
       $("f18Share").onclick = () => toggleScreen(); if ($("f18Aba")) $("f18Aba").onclick = () => toggleScreen("aba"); $("f18Tablet").onclick = espelharTablet;
       $("f18Stage").onclick = () => setStage(S.stage === "board" ? "video" : "board", true);
       $("f18End").onclick = encerrar;
     } else $("f18Leave").onclick = () => { close(); toast("Você saiu da aula."); };
+  }
+  /* ---------- Tela cheia: quadro, tela compartilhada ou vídeo da outra pessoa ---------- */
+  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function sairFoco() {
+    const r = root && root.querySelector(".fta-foco"); if (r) r.classList.remove("fta-foco");
+    if (root) root.classList.remove("fta-focando");
+    if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+    setTimeout(fit, 80);
+  }
+  function focar(el) {
+    if (!el) return;
+    sairFoco();
+    // modo foco: o elemento ocupa a janela inteira; e pede tela cheia do aparelho quando dá
+    el.classList.add("fta-foco"); root.classList.add("fta-focando");
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) { try { const pr = req.call(el); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
+    $("f18FocoX")?.remove();
+    el.insertAdjacentHTML("beforeend", `<button type="button" class="fta-focox" id="f18FocoX">✕ Sair da tela cheia</button>`); $("f18FocoX").onclick = () => { sairFoco(); $("f18FocoX")?.remove(); };
+    setTimeout(fit, 120); setTimeout(fit, 500);
+  }
+  document.addEventListener("fullscreenchange", () => { if (!fsEl() && root && root.classList.contains("fta-focando")) { sairFoco(); $("f18FocoX")?.remove(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && root && root.classList.contains("fta-focando")) { sairFoco(); $("f18FocoX")?.remove(); } });
+  function escolherTela() {
+    const draw = S.role === "host" || S.role === "board";
+    const opts = [["stage", draw ? "✍️ Quadro (com as ferramentas)" : S.stage === "video" ? "🖥️ Tela que o professor compartilha" : "✍️ Quadro do professor"]];
+    if (S.role !== "board" && $("f18Remote") && $("f18Remote").srcObject) opts.push(["remote", S.role === "host" ? "🎥 Vídeo do aluno" : "🎥 Vídeo do professor"]);
+    if (S.role !== "board" && $("f18Local") && S.camOn) opts.push(["local", "🙂 Minha câmera"]);
+    if (opts.length === 1) return focar(root.querySelector(".fta-stage"));
+    UI.openModal(`<h3>⛶ O que você quer ver em tela cheia?</h3><div class="fta-fsopts">${opts.map(([k, l]) => `<button type="button" class="btn" data-fs="${k}">${l}</button>`).join("")}</div>
+      <p class="muted-sm">Para sair: botão "✕ Sair da tela cheia" no canto, tecla Esc ou o gesto de voltar.</p><div class="modal-actions"><button type="button" class="btn" onclick="UI.closeModal()">Cancelar</button></div>`);
+    document.querySelectorAll("[data-fs]").forEach(b => { b.onclick = () => { UI.closeModal(); const k = b.dataset.fs; focar(k === "stage" ? root.querySelector(".fta-stage") : $(k === "remote" ? "f18Remote" : "f18Local").parentElement); }; });
   }
   function setStage(mode, broadcast) {
     S.stage = mode === "video" ? "video" : "board";
@@ -15966,9 +16006,9 @@ const FTAula = (() => {
     if (!(await isAdmin())) { hide(); return toast("Só o professor pode usar a lousa.", "danger"); }
     S.role = "board"; S.code = code; S.me = `b-${rnd()}`;
     root.classList.add("fta-lousa");
-    root.innerHTML = `<div class="fta-top"><h2>✍️ Lousa</h2><span class="fta-timer" id="f18Timer" data-st="idle">--:--</span><button type="button" class="btn btn-sm" id="f18Close">Sair da lousa</button><span class="sp"></span><div class="fta-status" id="f18Status">Conectando à aula…</div></div>
+    root.innerHTML = `<div class="fta-top"><h2>✍️ Lousa</h2><span class="fta-timer" id="f18Timer" data-st="idle">--:--</span><button type="button" class="btn btn-sm" id="f18Close">Sair da lousa</button><button type="button" class="btn btn-sm" id="f18FullL">⛶ Tela cheia</button><span class="sp"></span><div class="fta-status" id="f18Status">Conectando à aula…</div></div>
       <div class="fta-main"><div class="fta-stage"><div class="fta-boardwrap"><canvas id="f18Board" aria-label="Quadro branco"></canvas></div>${toolsHtml()}</div></div>`;
-    $("f18Close").onclick = close;
+    $("f18Close").onclick = close; $("f18FullL").onclick = () => focar(root.querySelector(".fta-stage"));
     boardMount(true); bindTools(); openChan(code);
     latestMaterial(); // lousa já abre no PDF anexado; se o PC estiver em outra página, ela acompanha
     S.ivs.push(setInterval(tick, 500), setInterval(() => { if (!S.boardOk && S.chan) S.chan.emit("req", { from: S.me }); }, 5000));
@@ -16090,5 +16130,68 @@ const FTAula = (() => {
 })();
 window.FTAula = FTAula;
 </script>
+<script id="ft29-instalar">
+/* ===== FT29 · Aba "Instalar app": instala o Foco Total como aplicativo (PWA) ===== */
+(function () {
+  "use strict";
+  let prompt = null;
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; render(); });
+  window.addEventListener("appinstalled", () => { prompt = null; if (window.UI) UI.toast("✅ Foco Total instalado! Procure o ícone na tela inicial."); render(); });
+  const $ = id => document.getElementById(id);
+  const instalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua)), samsung = /SamsungBrowser/.test(ua), android = /Android/.test(ua);
+  function passos() {
+    const bloco = (t, l, on) => `<div class="card ft29-c${on ? " ft29-on" : ""}"><h3>${t}${on ? ' <span class="ft29-tag">seu aparelho</span>' : ""}</h3><ol>${l.map(x => `<li>${x}</li>`).join("")}</ol></div>`;
+    return [
+      bloco("🤖 Android (tablet Samsung) · Chrome", ["Abra <b>focototal.github.io</b> no Chrome.", "Toque nos <b>⋮</b> (canto de cima, à direita).", "Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b> → <b>Instalar</b>.", "Abra pelo ícone <b>Foco Total</b> na tela inicial."], android && !samsung),
+      bloco("🌐 Android · Samsung Internet", ["Toque no menu <b>☰</b> (embaixo, à direita).", "Toque em <b>Adicionar página a</b> → <b>Tela inicial</b>.", "Confirme em <b>Adicionar</b>."], samsung),
+      bloco("🍎 iPad / iPhone · Safari", ["Abra o site no <b>Safari</b>.", "Toque em <b>Compartilhar</b> (quadrado com a seta para cima).", "Toque em <b>Adicionar à Tela de Início</b> → <b>Adicionar</b>."], ios),
+      bloco("💻 Computador · Chrome ou Edge", ["Na barra de endereço, clique no ícone <b>⊕ Instalar</b> (à direita).", "Ou: menu <b>⋮</b> → <b>Transmitir, salvar e compartilhar</b> → <b>Instalar página como app</b>."], !android && !ios)
+    ].join("");
+  }
+  function render() {
+    const root = $("ft29Root"); if (!root) return;
+    const ja = instalado();
+    root.innerHTML = `<div class="ft29">
+      <div class="card ft29-hero"><div><h2>📲 Instalar o Foco Total</h2>
+        <p>${ja ? "✅ Você já está usando o app instalado." : "Vira um aplicativo no seu aparelho: abre pelo ícone, em tela cheia, sem a barra do navegador. Tudo continua sincronizado com a sua conta."}</p>
+        ${!ja && prompt ? `<button type="button" class="btn btn-primary" id="ft29Go">📲 Instalar agora</button>` : ""}
+        ${!ja && !prompt ? `<p class="muted-sm">Se o botão de instalar não aparecer aqui, siga o passo a passo do seu aparelho abaixo.</p>` : ""}</div></div>
+      <div class="ft29-grid">${passos()}</div>
+      <div class="card ft29-c"><h3>✍️ Lousa no app do tablet</h3><ol>
+        <li>No computador, abra <b>🎓 Aula/mentoria</b> e entre na sala (ou gere o link).</li>
+        <li>No tablet, abra o app → <b>🎓 Aula/mentoria</b> → <b>✍️ Abrir lousa da aula atual</b>.</li>
+        <li>Use <b>⛶ Tela cheia</b> no topo da lousa para ficar só com o quadro.</li></ol></div>
+    </div>`;
+    const b = $("ft29Go"); if (b) b.onclick = async () => { try { prompt.prompt(); const r = await prompt.userChoice; if (r && r.outcome !== "accepted") UI.toast("Instalação cancelada."); } catch (e) {} prompt = null; render(); };
+  }
+  function montar() {
+    if ($("tab-instalar")) return;
+    const after = document.querySelector('.nav-btn[data-tab="config"]'); if (!after) return;
+    const b = document.createElement("button"); b.className = "nav-btn"; b.dataset.tab = "instalar"; b.setAttribute("aria-label", "Instalar app"); b.innerHTML = `📲 <span>Instalar app</span>`;
+    after.after(b); b.addEventListener("click", () => App.switchTab("instalar"));
+    const sec = document.createElement("section"); sec.id = "tab-instalar"; sec.className = "tab-panel"; sec.innerHTML = `<div id="ft29Root"></div>`;
+    ($("tab-config") || $("tab-inicio")).after(sec);
+  }
+  function init() {
+    if (!window.App || !App.renderTab || !window.UI) return setTimeout(init, 400);
+    montar();
+    const rt = App.renderTab.bind(App);
+    App.renderTab = function (t) { if (t === "instalar") return render(); return rt(t); };
+    if (location.hash === "#instalar") App.switchTab("instalar");
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 1500)); else setTimeout(init, 1500);
+})();
+</script>
+<style id="ft29-css">
+.ft29 { display: grid; gap: 14px; max-width: 980px; }
+.ft29-hero { background: linear-gradient(135deg, #6d28d9, #a855f7 60%, #f472b6); color: #fff; border: 0; padding: 22px; }
+.ft29-hero h2 { margin: 0 0 6px; } .ft29-hero p { margin: 0 0 12px; opacity: .95; }
+.ft29-hero .btn-primary { background: #fff !important; color: #6d28d9 !important; font-weight: 800; height: 46px; padding: 0 22px; }
+.ft29-hero .muted-sm { color: rgba(255,255,255,.85); }
+.ft29-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.ft29-c h3 { margin: 0 0 8px; font-size: 1rem; } .ft29-c ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.4; }
+.ft29-on { box-shadow: 0 0 0 2px #7c3aed; } .ft29-tag { font-size: .7rem; background: #ede9fe; color: #6d28d9; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
+</style>
 </body>
 </html>
