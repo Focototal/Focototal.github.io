@@ -15320,6 +15320,7 @@ const FTAula = (() => {
     const img = S.bgImg.get(pg);
     if (!img || !img.complete || !img.naturalWidth) { if (S.grid && pg === S.page) drawGrid(c); return; }
     const k = Math.min(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
     c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
   }
   function drawGrid(c) {
@@ -15350,7 +15351,8 @@ const FTAula = (() => {
     B.raf = 0;
     if (!B.ctx) return;
     const c = B.ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#e5e7eb"; c.fillRect(0, 0, B.cv.width, B.cv.height);
-    setT(c); c.fillStyle = "#fff"; c.fillRect(0, 0, W, H); drawBg(c, S.page);
+    const bgi = S.bgImg.get(S.page), temBg = bgi && bgi.complete && bgi.naturalWidth;
+    setT(c); c.fillStyle = temBg ? "#1e1238" : "#fff"; c.fillRect(0, 0, W, H); drawBg(c, S.page); // sobra em volta do arquivo fica escura, como apresentação
     S.strokes.forEach(s => { if (onPage(s)) drawPts(c, s, 0); });
     drawOverlay(c); pageLabel(); selBar();
   }
@@ -15714,13 +15716,29 @@ const FTAula = (() => {
     if (!pdfP) pdfP = import(PDFJS + "pdf.min.mjs").then(lib => { lib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.mjs"; return lib; }).catch(e => { pdfP = null; throw e; });
     return pdfP;
   }
-  function canvasPages(src, split) { // src: canvas da página inteira → 1 ou 2 imagens JPEG
+  function aparar(src) { // corta as margens brancas da página: o conteúdo ocupa mais o quadro
+    try {
+      const w = src.width, h = src.height, d = src.getContext("2d").getImageData(0, 0, w, h).data;
+      const branco = (x, y) => { const i = (y * w + x) * 4; return d[i] > 244 && d[i + 1] > 244 && d[i + 2] > 244; };
+      const colVazia = x => { for (let y = 0; y < h; y += 3) if (!branco(x, y)) return false; return true; };
+      const linVazia = y => { for (let x = 0; x < w; x += 3) if (!branco(x, y)) return false; return true; };
+      let x0 = 0, x1 = w - 1, y0 = 0, y1 = h - 1;
+      while (x0 < x1 && colVazia(x0)) x0 += 2; while (x1 > x0 && colVazia(x1)) x1 -= 2;
+      while (y0 < y1 && linVazia(y0)) y0 += 2; while (y1 > y0 && linVazia(y1)) y1 -= 2;
+      const m = 0; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+      const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+      if (cw < w * 0.3 || ch < h * 0.3 || (cw > w * 0.97 && ch > h * 0.97)) return src; // nada a cortar (ou página quase vazia)
+      const c = document.createElement("canvas"); c.width = cw; c.height = ch; c.getContext("2d").drawImage(src, x0, y0, cw, ch, 0, 0, cw, ch); return c;
+    } catch (e) { return src; }
+  }
+  function canvasPages(src, split) { // src: canvas da página inteira → 1 ou 2 imagens JPEG em alta resolução
+    src = aparar(src);
     const out = [], portrait = src.height > src.width * 1.15;
     const cut = (y, h) => {
-      const k = Math.min(1, 2200 / src.width, 1400 / h), c = document.createElement("canvas");
+      const k = Math.min(1, 2880 / src.width, 1800 / h), c = document.createElement("canvas");
       c.width = Math.round(src.width * k); c.height = Math.round(h * k);
-      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, y, src.width, h, 0, 0, c.width, c.height);
-      out.push(c.toDataURL("image/jpeg", 0.8));
+      const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, y, src.width, h, 0, 0, c.width, c.height);
+      out.push(c.toDataURL("image/jpeg", 0.88));
     };
     if (split && portrait) { const h = Math.round(src.height * 0.53); cut(0, h); cut(src.height - h, h); } else cut(0, src.height);
     return out;
@@ -15732,7 +15750,7 @@ const FTAula = (() => {
         const lib = await pdfLib(), doc = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
         for (let i = 1; i <= doc.numPages && pages.length < 400; i++) {
           onProg && onProg(`Lendo página ${i} de ${doc.numPages}…`);
-          const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(3, 2000 / v0.width) });
+          const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(4, 2880 / v0.width) });
           const c = document.createElement("canvas"); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
           await pg.render({ canvasContext: c.getContext("2d"), viewport: vp, canvas: c }).promise;
           pages.push(...canvasPages(c, split));
