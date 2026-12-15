@@ -5461,6 +5461,7 @@ const VipAuth = (() => {
           updateSidebarButton();
           closeGate();
           if (window.UI && UI.toast) UI.toast(res.message || "Conectado na nuvem!");
+          if (window.FTAula) FTAula.afterLogin();
         } else if (res && res.info) {
           showMsg("ok", res.info); resendButton(res.resend);
         } else {
@@ -14738,5 +14739,733 @@ nav.sidebar .nav-btn.active { background: #f1ebff !important; color: #6d28d9 !im
 #ft22Dash .c-tasks, #ft22Dash .c-ring { display: none !important; }
 @media (max-width: 700px) { #ft28X .ft27-row .n { width: 120px; } .card { padding: 14px 15px; } }
 </style>
+<!-- ===================== v18 — AULA/MENTORIA (sala 1:1 estilo Meet) ===================== -->
+<style>
+  body.fta-on { overflow: hidden; }
+  .fta { position: fixed; inset: 0; z-index: 95; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+  .fta[hidden] { display: none; }
+  .fta-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: #0a0612; color: #f5f3ff; border-bottom: 2px solid #7c3aed; }
+  .fta-top h2 { margin: 0; font-size: 1rem; font-weight: 800; }
+  .fta-top .sp { flex: 1 1 auto; }
+  .fta-top .btn { color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); }
+  .fta-timer { font: 800 1.35rem/1 var(--font-mono); padding: 6px 12px; border-radius: 10px; background: #1b0b38; border: 1px solid #7c3aed; letter-spacing: .02em; }
+  .fta-timer[data-st="warn"] { background: #78350f; border-color: #f59e0b; }
+  .fta-timer[data-st="over"] { background: #7f1d1d; border-color: #ef4444; animation: ftapulse 1s infinite; }
+  .fta-timer[data-st="idle"] { opacity: .75; }
+  @keyframes ftapulse { 50% { opacity: .55; } }
+  .fta-status { font-size: .8rem; opacity: .85; width: 100%; }
+  .fta-status:empty { display: none; }
+  .fta-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; padding: 12px; min-height: 0; }
+  .fta-stage { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .fta-boardwrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #1b0b38; border-radius: 14px; }
+  .fta-boardwrap canvas { background: #fff; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.35); touch-action: none; }
+  .fta-screen { flex: 1; min-height: 0; width: 100%; background: #000; border-radius: 14px; object-fit: contain; }
+  .fta-screen[hidden], .fta-boardwrap[hidden] { display: none; }
+  .fta-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .fta-tools button { min-width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; padding: 0 10px; }
+  .fta-tools button.on { outline: 3px solid #7c3aed; outline-offset: 1px; }
+  .fta-tools .sw { width: 40px; padding: 0; }
+  .fta-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+  .fta-vid { position: relative; aspect-ratio: 16 / 10; background: #0b0814; border-radius: 12px; overflow: hidden; flex: none; }
+  .fta-vid video { width: 100%; height: 100%; object-fit: cover; }
+  .fta-vid.me video { transform: scaleX(-1); }
+  .fta-vid span { position: absolute; left: 8px; bottom: 6px; font-size: .75rem; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 999px; }
+  .fta-side textarea { width: 100%; min-height: 120px; flex: 1; resize: vertical; font: 15px/1.45 var(--font-sans); padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .fta-lobby:empty { display: none; }
+  .fta-knock { background: #1b0b38; color: #fff; border: 1px solid #a855f7; border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
+  .fta-knock small { opacity: .8; display: block; overflow-wrap: anywhere; }
+  .fta-knock div { display: flex; gap: 6px; }
+  .fta-bar { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 10px; border-top: 1px solid var(--border); background: var(--surface); }
+  .fta-bar button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 700; cursor: pointer; }
+  .fta-bar button.off { background: #7f1d1d; color: #fff; border-color: #7f1d1d; }
+  .fta-bar button.on { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+  .fta-bar button.hang { background: #dc2626; color: #fff; border-color: #dc2626; }
+  .fta-panel { flex: 1; overflow-y: auto; padding: 16px; }
+  .fta-panel > div { max-width: 820px; margin: 0 auto; display: grid; gap: 14px; }
+  .fta-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: grid; gap: 10px; }
+  .fta-card h3 { margin: 0; font-size: 1.05rem; }
+  .fta-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+  .fta-card label { display: grid; gap: 4px; font-size: .85rem; font-weight: 600; }
+  .fta-card input { font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+  .fta-link { display: flex; gap: 8px; flex-wrap: wrap; }
+  .fta-link input { flex: 1 1 260px; font-family: var(--font-mono); font-size: 14px; }
+  .fta-hrow { display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .fta-hrow small { display: block; color: var(--text-muted); }
+  .fta-hrow p { margin: 4px 0 0; font-size: .85rem; white-space: pre-wrap; }
+  .fta-wait { flex: 1; display: grid; place-items: center; padding: 16px; overflow-y: auto; }
+  .fta-wait > div { width: min(560px, 100%); display: grid; gap: 12px; text-align: center; }
+  .fta-choose { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 10px; }
+  .fta-choose button { display: grid; gap: 4px; justify-items: center; padding: 18px 12px; border-radius: 14px; border: 2px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; font-size: 1.6rem; }
+  .fta-choose button:hover, .fta-choose button:focus-visible { border-color: #7c3aed; }
+  .fta-choose b { font-size: 1rem; }
+  .fta-choose small { font-size: .78rem; color: var(--text-muted); }
+  .fta-lousa .fta-main { grid-template-columns: minmax(0, 1fr); padding: 6px; }
+  @media (max-width: 900px) {
+    .fta-main { display: flex; flex-direction: column; overflow-y: auto; }
+    .fta-stage, .fta-side { flex: none; }
+    .fta-boardwrap, .fta-screen { flex: none; aspect-ratio: 16 / 9; }
+    .fta-lousa .fta-main { overflow: hidden; }
+    .fta-lousa .fta-stage { flex: 1; }
+    .fta-lousa .fta-boardwrap { flex: 1; aspect-ratio: auto; }
+    .fta-side { flex-direction: row; flex-wrap: wrap; overflow: visible; }
+    .fta-vid { width: calc(50% - 5px); }
+    .fta-side textarea, .fta-lobby { width: 100%; }
+    .fta-row { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+<script>
+const FTAula = (() => {
+  const SB_URL = "https://hvydvnitdmijcyorouid.supabase.co";
+  const SB_KEY = "sb_publishable_xKjzj-jHRhdyh_Fu085aAQ_zMlWT0fk";
+  const TOKEN_KEY = "foco_total_vip_cloud_tokens_v1";
+  const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+  const W = 1600, H = 900;
+  const COLORS = ["#111827", "#2563eb", "#dc2626", "#16a34a", "#7c3aed", "#f59e0b"];
+  const SIZES = [[3, "Fino"], [6, "Médio"], [12, "Grosso"]];
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  const toast = (m, t) => { if (window.UI && UI.toast) UI.toast(m, t); };
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const rnd = () => Math.random().toString(36).slice(2, 8);
+  const clampN = (v, a, b, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
+  const txt = (v, n) => String(v ?? "").slice(0, n);
+
+  const tok = () => { try { return JSON.parse(localStorage.getItem(TOKEN_KEY) || "null"); } catch (e) { return null; } };
+  const logged = () => { const t = tok(); return !!(t && t.access_token && t.user && t.user.id); };
+  const myEmail = () => tok()?.user?.email || "";
+  function myName() {
+    const p = window.App && App.db ? App.db.profile.name : "", a = tok()?.user?.user_metadata?.display_name || "";
+    return txt((p && p !== "Estudante" ? p : a || myEmail().split("@")[0]) || "Aluno", 40);
+  }
+  async function token() {
+    if (window.VipCloud && VipCloud.ensureValidToken) { const t = await VipCloud.ensureValidToken(); return t?.access_token || null; }
+    return tok()?.access_token || null;
+  }
+  async function rest(path, { method = "GET", body, prefer } = {}) {
+    const h = { apikey: SB_KEY, "Content-Type": "application/json" };
+    const tk = await token(); if (tk) h.Authorization = `Bearer ${tk}`;
+    if (prefer) h.Prefer = prefer;
+    const r = await fetch(`${SB_URL}/rest/v1/${path}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+    const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = t; }
+    if (!r.ok) throw new Error((d && (d.message || d.hint)) || `HTTP ${r.status}`);
+    return d;
+  }
+  let admin = null;
+  async function isAdmin(force) {
+    if (!logged()) return false;
+    if (admin !== null && !force) return admin;
+    try { admin = (await rest("rpc/ft_is_admin", { method: "POST", body: {} })) === true; } catch (e) { return false; }
+    return admin;
+  }
+
+  const codeFromUrl = () => { const c = (new URLSearchParams(location.search).get("aula") || "").toLowerCase(); return /^[a-z0-9]{6,24}$/.test(c) ? c : ""; };
+  function newCode() { const a = new Uint8Array(10); crypto.getRandomValues(a); return [...a].map(b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join(""); }
+  const linkFor = c => `${location.origin}${location.pathname}?aula=${c}`;
+  const metaGet = c => (lsGet("ft18_aulas", {})[c]) || {};
+  function metaSet(c, m) { const all = lsGet("ft18_aulas", {}); all[c] = m; const ks = Object.keys(all); if (ks.length > 30) delete all[ks[0]]; lsSet("ft18_aulas", all); }
+
+  /* ================= ESTADO ================= */
+  const fresh = () => ({
+    role: null, code: "", chan: null, me: "", local: null, camTrack: null, screenTrack: null, micOn: false, camOn: false, sharing: false,
+    peers: new Map(), lobby: new Map(), okIds: new Set(), tickOn: false, knocking: false, admitted: false, boardOk: false, stage: "board",
+    strokes: [], byId: new Map(), tool: { c: COLORS[0], w: 6, er: false },
+    timer: { durMin: 60, started: false, paused: false, endAt: 0, pausedLeft: 0, w10: false, w0: false },
+    t0: 0, alunoEntrou: 0, alunoInfo: "", aluno: "", ivs: []
+  });
+  let S = fresh(), root = null;
+
+  function ensureRoot() {
+    if (root) return root;
+    root = document.createElement("div"); root.id = "ftaula"; root.className = "fta"; root.hidden = true;
+    root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "Aula/mentoria");
+    document.body.appendChild(root);
+    window.addEventListener("beforeunload", () => { if (S.chan) { try { S.chan.emit("bye", { from: S.me }); } catch (e) {} } });
+    return root;
+  }
+  function show() { ensureRoot().hidden = false; document.body.classList.add("fta-on"); }
+  function hide() { if (root) { root.hidden = true; root.innerHTML = ""; root.classList.remove("fta-lousa"); } document.body.classList.remove("fta-on"); }
+  function status(m) { const el = $("f18Status"); if (el) el.textContent = m || ""; }
+
+  function cleanup() {
+    S.ivs.forEach(clearInterval);
+    const ch = S.chan;
+    if (ch) { try { ch.emit("bye", { from: S.me }); } catch (e) {} setTimeout(() => { try { ch.close(); } catch (e) {} }, 250); }
+    S.peers.forEach(p => { try { p.pc.close(); } catch (e) {} });
+    if (S.local) S.local.getTracks().forEach(t => t.stop());
+    if (S.screenTrack) S.screenTrack.stop();
+    S = fresh();
+  }
+  function openChan(code) {
+    S.chan = FT._RealtimeChannel(`ft-aula-${code}`, onEvt);
+  }
+
+  /* ================= ESCOLHA APÓS O LOGIN ================= */
+  async function chooser() {
+    if (!logged() || !window.UI) return;
+    const code = codeFromUrl(), adm = await isAdmin();
+    if (!adm && !code) return;
+    UI.openModal(`<h3>Para onde você quer ir?</h3>
+      <div class="fta-choose">
+        <button type="button" id="f18GoPlat">📚<b>Plataforma</b><small>Seus estudos e questões</small></button>
+        <button type="button" id="f18GoAula">🎓<b>Aula/mentoria</b><small>${code ? (adm ? "Entrar nesta aula como professor" : "Pedir para entrar na aula") : "Gerar link e dar aula"}</small></button>
+        ${adm && code ? `<button type="button" id="f18GoLousa">✍️<b>Lousa (tablet)</b><small>Usar este aparelho como quadro da aula</small></button>` : ""}
+      </div>`);
+    $("f18GoPlat").onclick = () => UI.closeModal();
+    $("f18GoAula").onclick = () => { UI.closeModal(); open(code ? (adm ? "host" : "student") : "painel", code); };
+    if ($("f18GoLousa")) $("f18GoLousa").onclick = () => { UI.closeModal(); open("lousa", code); };
+  }
+  function afterLogin() { admin = null; setTimeout(() => { isAdmin(true).then(navBtn); chooser(); }, 700); }
+
+  function open(view, code) {
+    if (!logged()) { toast("Entre na sua conta para acessar a aula.", "danger"); if (window.VipAuth) VipAuth.openGate(); return; }
+    if (!window.FT || !FT._RealtimeChannel || !window.RTCPeerConnection) return toast("Este navegador não suporta a sala de aula. Use Chrome, Edge ou Safari atualizado.", "danger");
+    show();
+    if (view === "painel") return renderPainel();
+    if (view === "host") return startHost(code);
+    if (view === "student") return renderEspera(code);
+    if (view === "lousa") return startLousa(code);
+  }
+  function close() { cleanup(); hide(); }
+
+  /* ================= PAINEL DO PROFESSOR ================= */
+  function renderPainel() {
+    cleanup(); show(); S.role = "painel";
+    const last = lsGet("ft18_last", ""), m = last ? metaGet(last) : null;
+    root.innerHTML = `<div class="fta-top"><h2>🎓 Aula/mentoria</h2><span class="sp"></span><button type="button" class="btn btn-sm" id="f18Close">Voltar à plataforma</button></div>
+      <div class="fta-panel"><div>
+        <section class="fta-card">
+          <h3>Gerar link da aula</h3>
+          <div class="fta-row">
+            <label>Nome do aluno<input id="f18Aluno" maxlength="60" placeholder="Ex.: Ana Souza" value="${esc(m?.aluno || "")}"></label>
+            <label>Duração (min)<input id="f18Dur" type="number" min="5" max="300" step="5" value="${esc(m?.dur || 60)}"></label>
+          </div>
+          <button type="button" class="btn btn-primary" id="f18Gerar">🔗 Gerar novo link</button>
+          ${last ? `<div class="fta-link"><input id="f18Link" readonly value="${esc(linkFor(last))}" aria-label="Link da aula"><button type="button" class="btn" id="f18Copy">📋 Copiar convite</button><button type="button" class="btn btn-primary" id="f18Enter">▶ Entrar na sala</button></div>
+          <p class="muted-sm">Aula de <b>${esc(m?.aluno || "aluno sem nome")}</b> · ${esc(m?.dur || 60)} min. O aluno entra com a conta dele do Foco Total e espera você aceitar.<br>Para escrever pelo tablet, abra esse mesmo link nele (logado na sua conta) e escolha <b>Lousa (tablet)</b>.</p>` : ""}
+        </section>
+        <section class="fta-card"><h3>Histórico de aulas</h3><div id="f18Hist">Carregando…</div></section>
+      </div></div>`;
+    $("f18Close").onclick = close;
+    $("f18Gerar").onclick = () => {
+      const aluno = txt($("f18Aluno").value.trim(), 60), dur = Math.round(clampN($("f18Dur").value, 5, 300, 60));
+      const c = newCode(); metaSet(c, { aluno, dur }); lsSet("ft18_last", c); renderPainel(); toast("🔗 Link gerado.");
+    };
+    if (last) {
+      $("f18Copy").onclick = () => {
+        const msg = `Oi! Aqui está o link da nossa aula:\n${linkFor(last)}\n\nEntre com sua conta do Foco Total e escolha "Aula/mentoria". Eu libero sua entrada.`;
+        navigator.clipboard.writeText(msg).then(() => toast("📋 Convite copiado!")).catch(() => { $("f18Link").select(); toast("Copie o link selecionado."); });
+      };
+      $("f18Enter").onclick = () => startHost(last);
+    }
+    historico();
+  }
+  async function historico() {
+    const el = $("f18Hist"); if (!el) return;
+    try {
+      const rows = await rest("aula_sessoes?select=id,aluno,inicio,duracao_real_seg,duracao_planejada_min,anotacoes&order=inicio.desc&limit=30");
+      if (!$("f18Hist")) return;
+      if (!rows.length) { el.innerHTML = `<p class="muted-sm">Nenhuma aula salva ainda. Ao encerrar uma aula, ela aparece aqui.</p>`; return; }
+      el.innerHTML = rows.map(r => {
+        const d = new Date(r.inicio), min = Math.round((r.duracao_real_seg || 0) / 60);
+        return `<div class="fta-hrow"><div><b>${esc(r.aluno || "Aluno")}</b><small>${esc(d.toLocaleDateString("pt-BR"))} às ${esc(d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))} · ${min} de ${esc(r.duracao_planejada_min || "?")} min</small>${r.anotacoes ? `<p>${esc(r.anotacoes.slice(0, 280))}</p>` : ""}</div><button type="button" class="btn btn-sm" data-q="${esc(r.id)}">Ver quadro</button></div>`;
+      }).join("");
+      el.querySelectorAll("[data-q]").forEach(b => { b.onclick = () => verQuadro(b.dataset.q); });
+    } catch (e) { el.textContent = `⚠️ Não foi possível carregar: ${e.message}`; }
+  }
+  async function verQuadro(id) {
+    try {
+      const r = await rest(`aula_sessoes?select=quadro_jpg&id=eq.${encodeURIComponent(id)}`);
+      const j = r && r[0] && r[0].quadro_jpg;
+      if (!j || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(j)) return toast("Essa aula não tem quadro salvo.");
+      UI.openModal(`<h3>Quadro da aula</h3><img src="${j}" alt="Quadro salvo da aula" style="width:100%;border-radius:8px;border:1px solid var(--border);background:#fff"><div class="modal-actions"><button type="button" class="btn" onclick="UI.closeModal()">Fechar</button></div>`);
+    } catch (e) { toast(e.message, "danger"); }
+  }
+
+  /* ================= MÍDIA ================= */
+  async function media() {
+    if (S.local) return;
+    try { S.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { width: { ideal: 1280 }, height: { ideal: 720 } } }); }
+    catch (e) {
+      try { S.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); toast("Câmera indisponível: você entra só com áudio."); }
+      catch (e2) { S.local = new MediaStream(); toast("Sem acesso ao microfone e à câmera. Libere nas permissões do navegador.", "danger"); }
+    }
+    S.camTrack = S.local.getVideoTracks()[0] || null;
+    S.micOn = !!S.local.getAudioTracks().length; S.camOn = !!S.camTrack;
+  }
+  function toggleMic() { const t = S.local && S.local.getAudioTracks()[0]; if (!t) return toast("Nenhum microfone disponível.", "danger"); S.micOn = !S.micOn; t.enabled = S.micOn; bar(); }
+  function toggleCam() { if (!S.camTrack) return toast("Nenhuma câmera disponível.", "danger"); S.camOn = !S.camOn; S.camTrack.enabled = S.camOn; bar(); }
+  async function replaceVideo(track) {
+    for (const [, p] of S.peers) {
+      const tr = p.pc.getTransceivers().find(x => x.receiver.track && x.receiver.track.kind === "video");
+      if (tr) { try { await tr.sender.replaceTrack(track || null); } catch (e) {} }
+    }
+  }
+  async function toggleScreen() {
+    if (S.sharing) return stopShare();
+    if (!navigator.mediaDevices.getDisplayMedia) return toast("Este aparelho não compartilha a tela. Use o computador ou o modo Lousa.", "danger");
+    try {
+      const ds = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+      S.screenTrack = ds.getVideoTracks()[0]; S.screenTrack.contentHint = "detail";
+      S.screenTrack.onended = () => { if (S.sharing) stopShare(); };
+      S.sharing = true; await replaceVideo(S.screenTrack); setStage("video", true); bar();
+    } catch (e) { toast("Compartilhamento cancelado."); }
+  }
+  async function stopShare() {
+    if (S.screenTrack) S.screenTrack.stop();
+    S.screenTrack = null; S.sharing = false; await replaceVideo(S.camTrack); setStage("board", true); bar();
+  }
+  function espelharTablet() {
+    UI.openModal(`<h3>📱 Espelhar o tablet</h3>
+      <p><b>Pela internet (recomendado):</b> no tablet, abra o link desta aula, entre na sua conta e escolha <b>Lousa (tablet)</b>. O que você escrever com a caneta aparece aqui e para o aluno na hora.</p>
+      <p><b>Pelo cabo USB, tablet Android:</b> ative a depuração USB no tablet, conecte no PC e abra o programa gratuito <b>scrcpy</b>. A tela do tablet abre numa janela; depois clique em <b>Compartilhar tela</b> e escolha essa janela.</p>
+      <p><b>Pelo cabo, iPad:</b> no Mac, abra o QuickTime → Arquivo → Nova gravação de filme e escolha o iPad na setinha ao lado do botão vermelho. Depois compartilhe essa janela. No Windows, o iPad precisa de um app receptor de AirPlay.</p>
+      <div class="modal-actions"><button type="button" class="btn" onclick="UI.closeModal()">Fechar</button><button type="button" class="btn btn-primary" id="f18ShareNow">🖥️ Compartilhar tela agora</button></div>`);
+    $("f18ShareNow").onclick = () => { UI.closeModal(); if (!S.sharing) toggleScreen(); };
+  }
+
+  /* ================= QUADRO ================= */
+  const B = { cv: null, ctx: null, scale: 1, canDraw: false, cur: null, sent: 0, flushT: null, penSeen: false, ro: null };
+  function drawPts(c, s, from) {
+    const p = s.p; if (p.length < 2) return;
+    c.lineCap = "round"; c.lineJoin = "round";
+    c.strokeStyle = s.er ? "#ffffff" : s.c; c.lineWidth = s.er ? s.w * 5 : s.w;
+    c.beginPath();
+    const i0 = Math.max(0, from - 2);
+    c.moveTo(p[i0], p[i0 + 1]);
+    if (p.length === 2) c.lineTo(p[0] + 0.1, p[1]);
+    for (let i = i0 + 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
+    c.stroke();
+  }
+  function boardMount(canDraw) {
+    B.cv = $("f18Board"); if (!B.cv) return;
+    B.ctx = B.cv.getContext("2d"); B.canDraw = canDraw;
+    if (B.ro) B.ro.disconnect();
+    B.ro = new ResizeObserver(fit); B.ro.observe(B.cv.parentElement);
+    fit();
+    if (canDraw) bindDraw();
+  }
+  function fit() {
+    if (!B.cv || !B.cv.isConnected) return;
+    const r = B.cv.parentElement.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    let w = r.width - 8, h = w * H / W;
+    if (h > r.height - 8) { h = r.height - 8; w = h * W / H; }
+    const dpr = window.devicePixelRatio || 1;
+    B.cv.style.width = `${w}px`; B.cv.style.height = `${h}px`;
+    B.cv.width = Math.round(w * dpr); B.cv.height = Math.round(h * dpr);
+    B.scale = B.cv.width / W; redraw();
+  }
+  function redraw() {
+    if (!B.ctx) return;
+    const c = B.ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#fff"; c.fillRect(0, 0, B.cv.width, B.cv.height);
+    c.setTransform(B.scale, 0, 0, B.scale, 0, 0); S.strokes.forEach(s => drawPts(c, s, 0));
+  }
+  function bindDraw() {
+    const cv = B.cv;
+    cv.onpointerdown = e => {
+      if (e.pointerType === "pen") B.penSeen = true;
+      if (e.button > 0 || (B.penSeen && e.pointerType === "touch")) return;
+      e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+      const s = { id: `${S.me}.${Date.now().toString(36)}${rnd()}`, c: S.tool.c, w: S.tool.w, er: S.tool.er, p: [] };
+      S.strokes.push(s); S.byId.set(s.id, s); B.cur = s; B.sent = 0; addPt(e);
+    };
+    cv.onpointermove = e => { if (!B.cur) return; (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(addPt); };
+    cv.onpointerup = cv.onpointercancel = () => { if (!B.cur) return; flush(); B.cur = null; };
+  }
+  function addPt(e) {
+    const r = B.cv.getBoundingClientRect(), s = B.cur, from = s.p.length;
+    s.p.push(Math.round((e.clientX - r.left) / r.width * W), Math.round((e.clientY - r.top) / r.height * H));
+    B.ctx.setTransform(B.scale, 0, 0, B.scale, 0, 0); drawPts(B.ctx, s, from);
+    if (!B.flushT) B.flushT = setTimeout(flush, 60);
+  }
+  function flush() {
+    clearTimeout(B.flushT); B.flushT = null;
+    const s = B.cur; if (!s || !S.chan) return;
+    const pts = s.p.slice(B.sent); if (!pts.length) return;
+    B.sent = s.p.length; S.chan.emit("seg", { from: S.me, id: s.id, c: s.c, w: s.w, er: s.er, p: pts });
+  }
+  function cleanStroke(d) {
+    if (!d || typeof d.id !== "string" || d.id.length > 60 || !Array.isArray(d.p) || d.p.length > 20000) return null;
+    const p = []; for (let i = 0; i + 1 < d.p.length; i += 2) { p.push(clampN(d.p[i], -50, W + 50, 0) | 0, clampN(d.p[i + 1], -50, H + 50, 0) | 0); }
+    return { id: d.id, c: /^#[0-9a-f]{6}$/i.test(d.c) ? d.c : "#111827", w: clampN(d.w, 1, 40, 6), er: !!d.er, p };
+  }
+  function addSeg(d) {
+    const x = cleanStroke(d); if (!x) return;
+    let s = S.byId.get(x.id);
+    if (!s) { s = { id: x.id, c: x.c, w: x.w, er: x.er, p: [] }; S.byId.set(s.id, s); S.strokes.push(s); }
+    const from = s.p.length;
+    s.p.push(...x.p);
+    if (B.ctx) { B.ctx.setTransform(B.scale, 0, 0, B.scale, 0, 0); drawPts(B.ctx, s, from); }
+  }
+  function removeStroke(id) { const i = S.strokes.findIndex(s => s.id === id); if (i < 0) return; S.byId.delete(id); S.strokes.splice(i, 1); redraw(); }
+  function undo() {
+    for (let i = S.strokes.length - 1; i >= 0; i--) {
+      if (S.strokes[i].id.startsWith(`${S.me}.`)) { const id = S.strokes[i].id; removeStroke(id); if (S.chan) S.chan.emit("undo", { from: S.me, id }); return; }
+    }
+  }
+  function clearBoard(broadcast) {
+    S.strokes = []; S.byId = new Map(); redraw();
+    if (broadcast && S.chan) S.chan.emit("clear", { from: S.me });
+  }
+  function sendFull(to) {
+    const chunks = []; let cur = [], n = 0;
+    S.strokes.forEach(s => { if (n + s.p.length > 6000 && cur.length) { chunks.push(cur); cur = []; n = 0; } cur.push({ id: s.id, c: s.c, w: s.w, er: s.er, p: s.p }); n += s.p.length; });
+    chunks.push(cur);
+    chunks.forEach((c, i) => S.chan.emit("full", { from: S.me, to, i, n: chunks.length, strokes: c }));
+    sendTimer(); S.chan.emit("stage", { from: S.me, mode: S.stage });
+  }
+  function applyFull(d) {
+    if (!Array.isArray(d.strokes)) return;
+    if (d.i === 0) { S.strokes = []; S.byId = new Map(); }
+    d.strokes.slice(0, 2000).forEach(s => { const x = cleanStroke(s); if (x && !S.byId.has(x.id)) { const st = { id: x.id, c: x.c, w: x.w, er: x.er, p: x.p }; S.strokes.push(st); S.byId.set(st.id, st); } });
+    redraw(); S.boardOk = true;
+    if (S.role === "board") status("✅ Conectado. O que você escrever aqui aparece para o aluno.");
+  }
+  function snapshot() {
+    const c = document.createElement("canvas"); c.width = 1280; c.height = 720;
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    x.setTransform(c.width / W, 0, 0, c.height / H, 0, 0); S.strokes.forEach(s => drawPts(x, s, 0));
+    return c.toDataURL("image/jpeg", 0.72);
+  }
+  function toolsHtml() {
+    return `<div class="fta-tools" id="f18Tools">
+      ${COLORS.map(c => `<button type="button" class="sw" data-c="${c}" aria-label="Cor ${c}" style="background:${c}"></button>`).join("")}
+      ${SIZES.map(([w, l]) => `<button type="button" data-w="${w}">${l}</button>`).join("")}
+      <button type="button" data-er="1">🧽 Borracha</button>
+      <button type="button" id="f18Undo">↶ Desfazer</button>
+      <button type="button" id="f18Clear">🗑️ Limpar</button>
+    </div>`;
+  }
+  function bindTools() {
+    const box = $("f18Tools"); if (!box) return;
+    const mark = () => box.querySelectorAll("button").forEach(b => {
+      b.classList.toggle("on", !!((b.dataset.c && !S.tool.er && b.dataset.c === S.tool.c) || (b.dataset.w && Number(b.dataset.w) === S.tool.w) || (b.dataset.er && S.tool.er)));
+    });
+    box.querySelectorAll("[data-c]").forEach(b => { b.onclick = () => { S.tool.c = b.dataset.c; S.tool.er = false; mark(); }; });
+    box.querySelectorAll("[data-w]").forEach(b => { b.onclick = () => { S.tool.w = Number(b.dataset.w); mark(); }; });
+    box.querySelector("[data-er]").onclick = () => { S.tool.er = !S.tool.er; mark(); };
+    $("f18Undo").onclick = undo;
+    $("f18Clear").onclick = () => { if (S.strokes.length) clearBoard(true); };
+    mark();
+  }
+
+  /* ================= TIMER DA AULA ================= */
+  function timerState() {
+    const T = S.timer;
+    return { from: S.me, dur: T.durMin, started: T.started, paused: T.paused, left: !T.started ? T.durMin * 60000 : T.paused ? T.pausedLeft : T.endAt - Date.now() };
+  }
+  function sendTimer() { if (S.role === "host" && S.chan) S.chan.emit("timer", timerState()); }
+  function applyTimer(d) {
+    const T = S.timer, left = clampN(d.left, -86400000, 86400000, 0);
+    T.durMin = clampN(d.dur, 1, 600, 60); T.started = !!d.started; T.paused = !!d.paused;
+    T.pausedLeft = left; T.endAt = Date.now() + left;
+    if (left > 600000) T.w10 = false; if (left > 0) T.w0 = false;
+    tick();
+  }
+  function startTimer() { const T = S.timer; if (T.started) return; T.started = true; T.paused = false; T.endAt = Date.now() + T.durMin * 60000; T.w10 = T.w0 = false; sendTimer(); tick(); }
+  function addMin(n) { const T = S.timer; if (!T.started) T.durMin = clampN(T.durMin + n, 5, 600, 60); else if (T.paused) T.pausedLeft += n * 60000; else T.endAt += n * 60000; if (n > 0 && timerState().left > 600000) T.w10 = false; T.w0 = false; sendTimer(); tick(); }
+  function pauseTimer() { const T = S.timer; if (!T.started) return startTimer(); if (T.paused) { T.paused = false; T.endAt = Date.now() + T.pausedLeft; } else { T.paused = true; T.pausedLeft = T.endAt - Date.now(); } sendTimer(); tick(); bar(); }
+  function tick() {
+    const el = $("f18Timer"); if (!el) return;
+    const T = S.timer, left = timerState().left, neg = left < 0, a = Math.abs(left);
+    const h = Math.floor(a / 3600000), m = Math.floor(a % 3600000 / 60000), s = Math.floor(a % 60000 / 1000);
+    el.textContent = `${neg ? "+" : ""}${h ? h + ":" : ""}${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    el.dataset.st = !T.started ? "idle" : neg ? "over" : left <= 600000 ? "warn" : "ok";
+    el.title = !T.started ? "O tempo começa quando o aluno entrar" : T.paused ? "Pausado" : "Tempo restante da aula";
+    if (T.started && !T.paused) {
+      if (left <= 600000 && left > 0 && !T.w10) { T.w10 = true; beep(2); toast("⏰ Faltam 10 minutos de aula."); }
+      if (left <= 0 && !T.w0) { T.w0 = true; beep(3); toast("⏰ O tempo da aula acabou.", "danger"); }
+    }
+  }
+  let actx = null;
+  function beep(n) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      for (let i = 0; i < n; i++) {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.28;
+        o.frequency.value = 880; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.24);
+      }
+    } catch (e) {}
+  }
+
+  /* ================= SALA (professor e aluno) ================= */
+  function renderAula() {
+    const host = S.role === "host";
+    root.classList.remove("fta-lousa");
+    root.innerHTML = `<div class="fta-top"><h2>🎓 ${host ? `Aula${S.aluno ? ` com ${esc(S.aluno)}` : ""}` : "Aula/mentoria"}</h2>
+        <span class="fta-timer" id="f18Timer" data-st="idle">--:--</span>
+        ${host ? `<button type="button" class="btn btn-sm" id="f18Plus">+5 min</button><button type="button" class="btn btn-sm" id="f18Pause" aria-label="Pausar ou retomar o tempo">⏯</button>` : ""}<span class="sp"></span>
+        <div class="fta-status" id="f18Status"></div></div>
+      <div class="fta-main">
+        <div class="fta-stage">
+          <div class="fta-boardwrap" id="f18BoardWrap"><canvas id="f18Board" aria-label="Quadro branco"></canvas></div>
+          ${host ? "" : `<video class="fta-screen" id="f18Screen" autoplay playsinline muted hidden></video>`}
+          ${host ? toolsHtml() : ""}
+        </div>
+        <aside class="fta-side">
+          <div class="fta-lobby" id="f18Lobby"></div>
+          <div class="fta-vid"><video id="f18Remote" autoplay playsinline></video><span id="f18RemoteName">${host ? "Aguardando aluno…" : "Professor"}</span></div>
+          <div class="fta-vid me"><video id="f18Local" autoplay playsinline muted></video><span>Você</span></div>
+          ${host ? `<textarea id="f18Notes" maxlength="20000" placeholder="Anotações da aula (vão para o histórico)"></textarea>` : ""}
+        </aside>
+      </div>
+      <div class="fta-bar" id="f18Bar"></div>`;
+    $("f18Local").srcObject = S.local;
+    if (host) { $("f18Plus").onclick = () => addMin(5); $("f18Pause").onclick = pauseTimer; bindTools(); renderLobby(); }
+    boardMount(host); bar(); tick();
+    S.peers.forEach(p => showRemote(p));
+  }
+  function bar() {
+    const el = $("f18Bar"); if (!el) return;
+    const host = S.role === "host";
+    el.innerHTML = `<button type="button" id="f18Mic" class="${S.micOn ? "" : "off"}">${S.micOn ? "🎙️ Mic ligado" : "🔇 Mic desligado"}</button>
+      <button type="button" id="f18Cam" class="${S.camOn ? "" : "off"}">${S.camOn ? "📷 Câmera ligada" : "🚫 Câmera desligada"}</button>
+      ${host ? `<button type="button" id="f18Share" class="${S.sharing ? "on" : ""}">🖥️ ${S.sharing ? "Parar tela" : "Compartilhar tela"}</button>
+        <button type="button" id="f18Tablet">📱 Espelhar tablet</button>
+        <button type="button" id="f18Stage">👁️ Aluno vê: ${S.stage === "board" ? "Quadro" : "Tela"}</button>
+        <button type="button" id="f18End" class="hang">⏹ Encerrar aula</button>` : `<button type="button" id="f18Leave" class="hang">📴 Sair</button>`}`;
+    $("f18Mic").onclick = toggleMic; $("f18Cam").onclick = toggleCam;
+    if (host) {
+      $("f18Share").onclick = toggleScreen; $("f18Tablet").onclick = espelharTablet;
+      $("f18Stage").onclick = () => setStage(S.stage === "board" ? "video" : "board", true);
+      $("f18End").onclick = encerrar;
+    } else $("f18Leave").onclick = () => { close(); toast("Você saiu da aula."); };
+  }
+  function setStage(mode, broadcast) {
+    S.stage = mode === "video" ? "video" : "board";
+    if (S.role === "student") {
+      const v = $("f18Screen"), b = $("f18BoardWrap");
+      if (v && b) { v.hidden = S.stage !== "video"; b.hidden = S.stage === "video"; if (S.stage === "board") fit(); }
+    }
+    if (broadcast && S.chan) S.chan.emit("stage", { from: S.me, mode: S.stage });
+    if (S.role === "host") bar();
+  }
+  function showRemote(p) {
+    const v = $("f18Remote"); if (v && v.srcObject !== p.stream) v.srcObject = p.stream;
+    const sc = $("f18Screen"); if (sc && sc.srcObject !== p.stream) sc.srcObject = p.stream;
+    const n = $("f18RemoteName"); if (n) n.textContent = p.name || (S.role === "host" ? "Aluno" : "Professor");
+  }
+
+  /* ----- professor ----- */
+  async function startHost(code) {
+    cleanup(); show();
+    if (!(await isAdmin())) { hide(); return toast("Só o professor pode abrir a sala.", "danger"); }
+    const m = metaGet(code);
+    S.role = "host"; S.code = code; S.me = `h-${rnd()}`; S.t0 = Date.now(); S.aluno = m.aluno || "";
+    S.timer.durMin = m.dur || 60;
+    root.innerHTML = `<div class="fta-wait"><div><p>Abrindo câmera e microfone…</p></div></div>`;
+    await media(); renderAula(); openChan(code);
+    status("Sala aberta. Quando o aluno pedir para entrar, aparece um aviso aqui ao lado.");
+    S.ivs.push(setInterval(tick, 500), setInterval(sendTimer, 20000));
+  }
+  function lobbyAdd(d) {
+    const isNew = !S.lobby.has(d.from);
+    S.lobby.set(d.from, { name: txt(d.name, 40) || "Aluno", email: txt(d.email, 80) });
+    if (isNew) { renderLobby(); beep(1); toast(`🔔 ${txt(d.name, 40) || "Um aluno"} quer entrar na aula.`); }
+  }
+  function renderLobby() {
+    const el = $("f18Lobby"); if (!el) return;
+    el.innerHTML = [...S.lobby.entries()].map(([id, a]) => `<div class="fta-knock"><span><b>${esc(a.name)}</b> quer entrar<small>${esc(a.email)}</small></span>
+      <div><button type="button" class="btn btn-sm btn-primary" data-ok="${esc(id)}">Aceitar</button><button type="button" class="btn btn-sm" data-no="${esc(id)}">Recusar</button></div></div>`).join("");
+    el.querySelectorAll("[data-ok]").forEach(b => { b.onclick = () => admit(b.dataset.ok); });
+    el.querySelectorAll("[data-no]").forEach(b => { b.onclick = () => deny(b.dataset.no); });
+  }
+  function admit(id) {
+    const a = S.lobby.get(id); if (!a || !S.chan) return;
+    S.lobby.delete(id); S.okIds.add(id); renderLobby();
+    S.chan.emit("admit", { from: S.me, to: id, name: myName() });
+    S.alunoInfo = txt(`${a.name}${a.email ? ` <${a.email}>` : ""}`, 120);
+    if (!S.alunoEntrou) S.alunoEntrou = Date.now();
+    status(`Conectando com ${a.name}…`);
+    setTimeout(() => offerTo(id, a.name).catch(e => console.warn("[Aula]", e)), 700);
+    startTimer();
+  }
+  function deny(id) { if (S.chan) S.chan.emit("deny", { from: S.me, to: id }); S.lobby.delete(id); renderLobby(); }
+  async function encerrar() {
+    UI.openModal(`<h3>Encerrar a aula?</h3><p>Salvar no histórico guarda a duração, suas anotações e uma imagem do quadro.</p>
+      <div class="modal-actions"><button type="button" class="btn" onclick="UI.closeModal()">Cancelar</button><button type="button" class="btn" id="f18EndNo">Encerrar sem salvar</button><button type="button" class="btn btn-primary" id="f18EndYes">💾 Salvar e encerrar</button></div>`);
+    $("f18EndNo").onclick = () => { UI.closeModal(); finish(); };
+    $("f18EndYes").onclick = async () => {
+      const b = $("f18EndYes"); b.disabled = true; b.textContent = "Salvando…";
+      try { await salvar(); UI.closeModal(); toast("✅ Aula salva no histórico."); finish(); }
+      catch (e) { b.disabled = false; b.textContent = "💾 Tentar de novo"; toast(`⚠️ Não foi possível salvar: ${e.message}`, "danger"); }
+    };
+  }
+  async function salvar() {
+    const fim = Date.now(), ini = S.alunoEntrou || S.t0;
+    await rest("aula_sessoes", { method: "POST", prefer: "return=minimal", body: {
+      sala: S.code, aluno: S.alunoInfo || S.aluno || null,
+      inicio: new Date(S.t0).toISOString(), fim: new Date(fim).toISOString(),
+      duracao_planejada_min: Math.round(S.timer.durMin), duracao_real_seg: Math.min(86400, Math.max(0, Math.round((fim - ini) / 1000))),
+      aluno_entrou_em: S.alunoEntrou ? new Date(S.alunoEntrou).toISOString() : null,
+      anotacoes: txt($("f18Notes")?.value || "", 20000) || null,
+      quadro_jpg: S.strokes.length ? snapshot() : null
+    } });
+  }
+  function finish() { if (S.chan) S.chan.emit("end", { from: S.me }); renderPainel(); }
+
+  /* ----- aluno ----- */
+  async function renderEspera(code) {
+    cleanup(); show(); S.role = "student"; S.code = code;
+    root.innerHTML = `<div class="fta-top"><h2>🎓 Aula/mentoria</h2><span class="sp"></span><button type="button" class="btn btn-sm" id="f18Close">Voltar</button></div>
+      <div class="fta-wait"><div>
+        <div class="fta-vid me"><video id="f18Local" autoplay playsinline muted></video><span>${esc(myName())}</span></div>
+        <p id="f18WaitMsg">Confira sua câmera e seu microfone. Quando estiver pronto, peça para entrar.</p>
+        <button type="button" class="btn btn-primary btn-lg" id="f18Knock">🙋 Pedir para entrar</button>
+      </div></div>`;
+    $("f18Close").onclick = close;
+    await media(); if (S.role !== "student") return;
+    $("f18Local").srcObject = S.local;
+    $("f18Knock").onclick = () => {
+      $("f18Knock").disabled = true; $("f18WaitMsg").textContent = "Aguardando o professor aceitar sua entrada…";
+      S.me = `s-${rnd()}`; S.knocking = true; openChan(code);
+      S.ivs.push(setInterval(() => { if (S.knocking) knock(); }, 4000));
+    };
+  }
+  function knock() { if (S.chan) S.chan.emit("knock", { from: S.me, name: myName(), email: myEmail() }); }
+  function onAdmitted(d) {
+    S.knocking = false; S.admitted = true; S.peers.forEach(p => { try { p.pc.close(); } catch (e) {} }); S.peers.clear();
+    renderAula(); status(`${txt(d.name, 40) || "O professor"} aceitou. Conectando…`);
+    S.chan.emit("req", { from: S.me });
+    if (!S.tickOn) { S.tickOn = true; S.ivs.push(setInterval(tick, 500)); }
+  }
+  function onDenied() {
+    S.knocking = false;
+    const m = $("f18WaitMsg"); if (m) m.textContent = "O professor não liberou a entrada agora.";
+    const b = $("f18Knock"); if (b) { b.disabled = false; b.textContent = "🙋 Pedir de novo"; b.onclick = () => { b.disabled = true; m.textContent = "Aguardando o professor aceitar sua entrada…"; S.knocking = true; knock(); }; }
+  }
+  function ended() {
+    cleanup(); show();
+    root.innerHTML = `<div class="fta-wait"><div><h2>Aula encerrada</h2><p>O professor encerrou a aula. Bons estudos!</p><button type="button" class="btn btn-primary" id="f18Back">📚 Ir para a plataforma</button></div></div>`;
+    $("f18Back").onclick = close;
+  }
+
+  /* ----- lousa no tablet ----- */
+  async function startLousa(code) {
+    cleanup(); show();
+    if (!(await isAdmin())) { hide(); return toast("Só o professor pode usar a lousa.", "danger"); }
+    S.role = "board"; S.code = code; S.me = `b-${rnd()}`;
+    root.classList.add("fta-lousa");
+    root.innerHTML = `<div class="fta-top"><h2>✍️ Lousa</h2><span class="fta-timer" id="f18Timer" data-st="idle">--:--</span><button type="button" class="btn btn-sm" id="f18Close">Sair da lousa</button><span class="sp"></span><div class="fta-status" id="f18Status">Conectando à aula…</div></div>
+      <div class="fta-main"><div class="fta-stage"><div class="fta-boardwrap"><canvas id="f18Board" aria-label="Quadro branco"></canvas></div>${toolsHtml()}</div></div>`;
+    $("f18Close").onclick = close;
+    boardMount(true); bindTools(); openChan(code);
+    S.ivs.push(setInterval(tick, 500), setInterval(() => { if (!S.boardOk && S.chan) S.chan.emit("req", { from: S.me }); }, 5000));
+  }
+
+  /* ================= CONEXÃO (WebRTC 1:1) ================= */
+  function makePeer(id, name) {
+    let p = S.peers.get(id); if (p) return p;
+    const pc = new RTCPeerConnection({ iceServers: ICE });
+    p = { pc, name, stream: new MediaStream(), pending: [] }; S.peers.set(id, p);
+    S.local.getAudioTracks().forEach(t => pc.addTrack(t, S.local));
+    const vt = S.screenTrack || S.camTrack;
+    if (vt) pc.addTrack(vt, S.local); else pc.addTransceiver("video", { direction: "sendrecv" });
+    if (!S.local.getAudioTracks().length) pc.addTransceiver("audio", { direction: "recvonly" });
+    pc.ontrack = e => { if (!p.stream.getTracks().includes(e.track)) p.stream.addTrack(e.track); showRemote(p); };
+    pc.onicecandidate = e => { if (e.candidate && S.chan) S.chan.emit("ice", { from: S.me, to: id, c: e.candidate }); };
+    pc.onconnectionstatechange = () => {
+      const st = pc.connectionState;
+      if (st === "connected") status(S.role === "host" ? `${p.name || "Aluno"} está na aula.` : "");
+      else if (st === "failed") status("⚠️ A rede bloqueou a conexão direta. Tente outra rede (ex.: dados móveis) e entre de novo.");
+      else if (st === "disconnected") status("Conexão instável, reconectando…");
+    };
+    return p;
+  }
+  async function offerTo(id, name) {
+    const p = makePeer(id, name);
+    const o = await p.pc.createOffer(); await p.pc.setLocalDescription(o);
+    S.chan.emit("offer", { from: S.me, to: id, name: myName(), sdp: p.pc.localDescription });
+  }
+  async function flushIce(p) { for (const c of p.pending) { try { await p.pc.addIceCandidate(c); } catch (e) {} } p.pending = []; }
+  async function onOffer(d) {
+    const p = makePeer(d.from, txt(d.name, 40));
+    await p.pc.setRemoteDescription(d.sdp); await flushIce(p);
+    const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a);
+    S.chan.emit("answer", { from: S.me, to: d.from, sdp: p.pc.localDescription });
+  }
+  async function onAnswer(d) { const p = S.peers.get(d.from); if (!p) return; await p.pc.setRemoteDescription(d.sdp); await flushIce(p); }
+  async function onIce(d) {
+    const p = S.peers.get(d.from); if (!p || !d.c) return;
+    if (p.pc.remoteDescription) { try { await p.pc.addIceCandidate(d.c); } catch (e) {} } else p.pending.push(d.c);
+  }
+  function dropPeer(id) {
+    const p = S.peers.get(id); if (!p) return;
+    try { p.pc.close(); } catch (e) {} S.peers.delete(id);
+    const v = $("f18Remote"); if (v) v.srcObject = null;
+    const n = $("f18RemoteName"); if (n) n.textContent = "Aguardando aluno…";
+    status(`${p.name || "O aluno"} saiu da chamada.`);
+  }
+
+  async function onEvt(ev, d) {
+    if (ev === "__joined") {
+      if (S.role === "host") S.chan.emit("hostup", { from: S.me });
+      else if (S.role === "student" && S.knocking) knock();
+      else if (S.role === "student" && S.admitted) S.chan.emit("req", { from: S.me });
+      else if (S.role === "board") S.chan.emit("req", { from: S.me });
+      return;
+    }
+    if (ev === "__error") { status(`⚠️ ${d.message || "Conexão instável"}`); return; }
+    if (!d || typeof d !== "object" || typeof d.from !== "string" || d.from === S.me) return;
+    if (d.to && d.to !== S.me) return;
+    const fromStudent = d.from.startsWith("s-");
+    try {
+      switch (ev) {
+        case "knock": if (S.role === "host" && fromStudent) lobbyAdd(d); break;
+        case "hostup":
+          if (S.role === "student" && S.admitted) {
+            S.peers.forEach(p => { try { p.pc.close(); } catch (e) {} }); S.peers.clear();
+            S.admitted = false; S.knocking = true; status("O professor reconectou. Pedindo para entrar de novo…"); knock();
+          } else if (S.role === "student" && S.knocking) knock();
+          else if (S.role === "board") S.chan.emit("req", { from: S.me });
+          break;
+        case "admit": if (S.role === "student" && S.knocking) onAdmitted(d); break;
+        case "deny": if (S.role === "student" && S.knocking) onDenied(); break;
+        case "offer": if (S.role === "student" && S.admitted) await onOffer(d); break;
+        case "answer": if (S.role === "host") await onAnswer(d); break;
+        case "ice": await onIce(d); break;
+        case "req": if (S.role === "host" && (S.okIds.has(d.from) || d.from.startsWith("b-"))) sendFull(d.from); break;
+        case "full": if (S.role !== "host" && d.from.startsWith("h-")) applyFull(d); break;
+        case "seg": if (!fromStudent && S.role !== "painel") addSeg(d); break;
+        case "undo": if (!fromStudent) removeStroke(d.id); break;
+        case "clear": if (!fromStudent) clearBoard(false); break;
+        case "timer": if (S.role !== "host" && d.from.startsWith("h-")) applyTimer(d); break;
+        case "stage": if (S.role === "student" && d.from.startsWith("h-")) setStage(d.mode, false); break;
+        case "bye":
+          if (S.role === "host") { dropPeer(d.from); if (S.lobby.delete(d.from)) renderLobby(); }
+          else if (S.role === "student" && S.admitted && d.from.startsWith("h-")) status("O professor saiu da chamada. Aguarde, ele pode voltar.");
+          break;
+        case "end": if (S.role !== "host" && d.from.startsWith("h-")) { if (S.role === "board") { close(); toast("Aula encerrada."); } else ended(); } break;
+      }
+    } catch (e) { console.warn("[Aula]", e); }
+  }
+
+  /* ================= INÍCIO ================= */
+  function navBtn(adm) {
+    if (!adm || document.querySelector(".nav-btn[data-fta]")) return;
+    const after = document.querySelector('.nav-btn[data-tab="banco"]') || [...document.querySelectorAll(".sidebar .nav-btn")].pop();
+    if (!after) return;
+    const b = document.createElement("button"); b.type = "button"; b.className = "nav-btn"; b.dataset.fta = "1"; b.setAttribute("aria-label", "Aula/mentoria");
+    b.innerHTML = "🎓 <span>Aula/mentoria</span>"; b.addEventListener("click", () => open("painel"));
+    after.after(b);
+  }
+  function init() {
+    if (!window.App || !window.UI || !window.FT) return setTimeout(init, 400);
+    isAdmin().then(navBtn);
+    const code = codeFromUrl();
+    if (!code) return;
+    const sess = window.VipAuth ? VipAuth.loadSession() : null;
+    if (logged()) setTimeout(chooser, 600);
+    else if (sess) { toast("Entre na sua conta do Foco Total para participar da aula.", "danger"); if (window.VipAuth) VipAuth.openGate(); }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(init, 1200)); else setTimeout(init, 1200);
+
+  return { open, close, chooser, afterLogin };
+})();
+window.FTAula = FTAula;
+</script>
 </body>
 </html>
